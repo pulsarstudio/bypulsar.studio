@@ -305,4 +305,5 @@ Cuando aparezca un nuevo patrón:
 ### Quotes (propuestas privadas)
 
 - `ds-input` — campo de texto en pill sobre fondo oscuro (gemelo de `ds-btn`). `ds-textarea` igual con `rounded-3xl`.
+- `quote-deck` — el marco a pantalla completa con la presentación propia de una cotización.
 - `proposal-gate*` — la puerta de `/quotes/<slug>`: wordmark arriba, bloque de título + formulario, nota abajo.

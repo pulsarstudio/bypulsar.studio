@@ -15,6 +15,9 @@ export const PRIVATE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
 };
 
+/** For the deck, which the quote page shows in a frame of its own. */
+export const FRAMED_HEADERS: Record<string, string> = { ...PRIVATE_HEADERS, "X-Frame-Options": "SAMEORIGIN" };
+
 function tokens(cookies: AstroCookies): Record<string, string> {
   try {
     const raw = cookies.get(COOKIE)?.value;

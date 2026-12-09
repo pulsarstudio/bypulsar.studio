@@ -2,7 +2,7 @@
 // Publishes a private quote and hands out access codes through /quotes/api,
 // until Cadence does it. The quote file stays out of this repo (it is public).
 //
-//   QUOTES_KEY=… node scripts/quote.mjs publish quote.json [quote.pdf]
+//   QUOTES_KEY=… node scripts/quote.mjs publish quote.json [quote.pdf] [deck.html]
 //   QUOTES_KEY=… node scripts/quote.mjs grant <slug> "<person>"
 //   QUOTES_KEY=… node scripts/quote.mjs revoke <slug> <accessId>
 //   QUOTES_KEY=… node scripts/quote.mjs archive <slug> [off]
@@ -10,6 +10,7 @@
 //
 // quote.json: { "slug", "client", "title", "intro", "lang": "es|en|fr",
 //               "services": [{ "key": "web", "note": "…" }] }
+// With deck.html the page shows that presentation and "services" can be left out.
 import { readFile } from "node:fs/promises";
 
 const site = process.env.QUOTES_SITE ?? "https://bypulsar.studio";
@@ -37,8 +38,12 @@ const call = async (payload) => {
 
 if (action === "publish") {
   const quote = JSON.parse(await readFile(args[0], "utf8"));
-  const pdf = args[1] ? (await readFile(args[1])).toString("base64") : undefined;
-  await call({ action: "publish", ...quote, pdf });
+  const files = args.slice(1);
+  const pdfFile = files.find((file) => file.toLowerCase().endsWith(".pdf"));
+  const htmlFile = files.find((file) => /\.html?$/i.test(file));
+  const pdf = pdfFile ? (await readFile(pdfFile)).toString("base64") : undefined;
+  const html = htmlFile ? await readFile(htmlFile, "utf8") : undefined;
+  await call({ action: "publish", ...quote, pdf, html });
   console.log(`Published: ${site}/quotes/${quote.slug}`);
 } else if (action === "grant") {
   const result = await call({ action: "grant", slug: args[0], label: args[1] });

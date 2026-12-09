@@ -3,7 +3,7 @@ import { body, json, sameOrigin } from "../../lib/proposals/http";
 import { grant, isAdmin, publish, revoke, setArchived, stats } from "../../lib/proposals/store";
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
-const KNOWN_ERRORS = new Set(["bad_slug", "missing_fields", "not_found", "weak_code", "bad_pdf"]);
+const KNOWN_ERRORS = new Set(["bad_slug", "missing_fields", "not_found", "weak_code", "bad_pdf", "bad_html"]);
 
 export const POST: APIRoute = async ({ request }) => {
   if (!sameOrigin(request)) return json({ ok: false, error: "forbidden" }, 403);
@@ -25,6 +25,7 @@ export const POST: APIRoute = async ({ request }) => {
             lang: text(input.lang),
             services: input.services,
             pdf: text(input.pdf) ? Buffer.from(text(input.pdf), "base64") : undefined,
+            html: text(input.html) || undefined,
           })),
         });
       case "grant":

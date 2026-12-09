@@ -23,6 +23,7 @@ const SLUG = /^[a-z0-9][a-z0-9-]{2,62}$/;
 const RESERVED = new Set(["admin", "api"]);
 const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
+const MAX_DECK_BYTES = 12 * 1024 * 1024;
 const MAX_EVENTS_PER_SESSION = 5_000;
 const MAX_EVENTS_PER_CALL = 40;
 const STATS_EVENTS = 5_000;
@@ -46,6 +47,7 @@ export interface Quote {
   lang: Locale;
   services: QuoteService[];
   hasPdf: boolean;
+  hasDeck: boolean;
 }
 
 export interface Session {
@@ -173,6 +175,7 @@ function quoteOf(slug: string, data: FirebaseFirestore.DocumentData): Quote {
     lang: LOCALES.some((locale) => locale.code === data.lang) ? (data.lang as Locale) : DEFAULT_LOCALE,
     services: Array.isArray(data.services) ? (data.services as QuoteService[]) : [],
     hasPdf: typeof data.pdfPath === "string",
+    hasDeck: typeof data.deckPath === "string",
   };
 }
 
@@ -205,6 +208,14 @@ export async function download(slug: string, token: string | undefined): Promise
   const [bytes] = await bucket().file(found.data.pdfPath).download();
   await logEvent(slug, "download", found.session);
   return { bytes, name: (found.data.pdfName as string | undefined) ?? `${slug}.pdf` };
+}
+
+/** The quote's own presentation, when it was published with one. */
+export async function deck(slug: string, token: string | undefined): Promise<{ html: string; quote: Quote } | null> {
+  const found = await allowed(slug, token);
+  if (!found || typeof found.data.deckPath !== "string") return null;
+  const [bytes] = await bucket().file(found.data.deckPath).download();
+  return { html: bytes.toString("utf8"), quote: quoteOf(slug, found.data) };
 }
 
 // ─── Track ─────────────────────────────────────────────────────────
@@ -272,6 +283,8 @@ export interface PublishInput {
   services: unknown;
   /** Omitted when republishing keeps the PDF already there. */
   pdf?: Buffer;
+  /** A presentation made for this client, shown instead of the site's own. */
+  html?: string;
 }
 
 function cleanServices(raw: unknown): QuoteService[] {
@@ -284,17 +297,25 @@ function cleanServices(raw: unknown): QuoteService[] {
 
 export async function publish(input: PublishInput) {
   const { slug, pdf } = input;
+  const html = input.html?.trim() ? input.html : undefined;
   const title = input.title.trim().slice(0, 200);
   const client = input.client.trim().slice(0, 120);
   const services = cleanServices(input.services);
   if (!isSlug(slug)) throw new Error("bad_slug");
-  if (!title || !client || services.length === 0) throw new Error("missing_fields");
+  if (!title || !client) throw new Error("missing_fields");
+  if (html && (Buffer.byteLength(html) > MAX_DECK_BYTES || !/<html[\s>]/i.test(html.slice(0, 2_000)))) throw new Error("bad_html");
   if (pdf && (pdf.length > MAX_PDF_BYTES || pdf.subarray(0, 5).toString("latin1") !== "%PDF-")) throw new Error("bad_pdf");
 
   const ref = proposalRef(slug);
   const existing = await ref.get();
   const previous = existing.data()?.pdfPath as string | undefined;
+  const previousDeck = existing.data()?.deckPath as string | undefined;
+  if (services.length === 0 && !html && !previousDeck) throw new Error("missing_fields");
   const pdfPath = pdf ? `proposals/${slug}/${Date.now()}.pdf` : previous;
+  const deckPath = html ? `proposals/${slug}/${Date.now()}.html` : previousDeck;
+  if (html && deckPath) {
+    await bucket().file(deckPath).save(html, { contentType: "text/html; charset=utf-8", metadata: { cacheControl: "private, no-store" } });
+  }
   if (pdf && pdfPath) {
     await bucket().file(pdfPath).save(pdf, { contentType: "application/pdf", metadata: { cacheControl: "private, no-store" } });
   }
@@ -307,6 +328,7 @@ export async function publish(input: PublishInput) {
       lang: LOCALES.some((locale) => locale.code === input.lang) ? input.lang : DEFAULT_LOCALE,
       services,
       ...(pdfPath ? { pdfPath, pdfName: `pulsar-${slug}.pdf` } : {}),
+      ...(deckPath ? { deckPath } : {}),
       archived: false,
       updatedAt: FieldValue.serverTimestamp(),
       ...(existing.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
@@ -314,6 +336,7 @@ export async function publish(input: PublishInput) {
     { merge: true },
   );
   if (pdf && previous) await bucket().file(previous).delete({ ignoreNotFound: true });
+  if (html && previousDeck) await bucket().file(previousDeck).delete({ ignoreNotFound: true });
   return { slug, created: !existing.exists };
 }
 

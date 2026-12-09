@@ -1,5 +1,6 @@
-// Inlined in a quote page: reports which section is being read and for how
-// long, and which links are followed. Sections are the [data-slide] elements.
+// Inlined in a quote page, or added to a quote's own presentation: reports
+// which section is being read and for how long, and which links are followed.
+// Sections are the [data-slide] elements, or the presentation's own sections.
 (function () {
   var node = document.getElementById("pulsar-proposal");
   if (!node) return;
@@ -14,7 +15,9 @@
   // exists then). No names there: who is reading stays in our own store.
   function analytics(name, params) {
     try {
-      if (typeof window.gtag === "function") window.gtag("event", name, Object.assign({ quote: cfg.slug }, params || {}));
+      // A quote's own presentation sits in a frame; gtag lives in the page around it.
+      var gtag = window.gtag || (window.parent !== window && window.parent.gtag);
+      if (typeof gtag === "function") gtag("event", name, Object.assign({ quote: cfg.slug }, params || {}));
     } catch (_) {}
   }
 
@@ -110,6 +113,7 @@
         ended = true;
         send("end");
         analytics("quote_end");
+        if (cfg.card) showCard();
       }
     } else if (!atEnd()) {
       onLastSince = 0;
@@ -133,9 +137,19 @@
     "click",
     function (event) {
       var target = event.target;
-      var link = target && target.closest ? target.closest("a[href]") : null;
+      if (!target || !target.closest) return;
+      var download = target.closest("[data-quote-download], #dlbtn");
+      if (download) {
+        analytics("quote_download");
+        if (cfg.pdf && !download.hasAttribute("href")) {
+          event.preventDefault();
+          event.stopPropagation();
+          window.location.href = cfg.pdf;
+        }
+        return;
+      }
+      var link = target.closest("a[href]");
       if (!link) return;
-      if (link.hasAttribute("data-quote-download")) return analytics("quote_download");
       if (link.hasAttribute("data-quote-work")) {
         send("cta", { target: link.getAttribute("href") });
         analytics("quote_work_click", { link_url: link.href });
@@ -148,4 +162,110 @@
     true,
   );
 
+  // ─── The closing card ─────────────────────────────────────────────
+
+  var COPY = {
+    en: { label: "more signals.", title: "There's more where this came from.", cta: "See all work", close: "Close", open: "work" },
+    es: { label: "más señales.", title: "Hay más de donde salió esto.", cta: "Ver todos los proyectos", close: "Cerrar", open: "proyectos" },
+    fr: { label: "plus de signaux.", title: "Il y en a d'autres comme celui-ci.", cta: "Voir tous les projets", close: "Fermer", open: "projets" },
+  };
+  var card = cfg.card || {};
+  var copy = COPY[card.lang] || COPY.en;
+
+  var CSS =
+    ":host{all:initial}" +
+    ".wrap{position:fixed;right:20px;bottom:20px;z-index:2147483000;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:#f5f5f5;line-height:1.3}" +
+    ".card{width:min(340px,calc(100vw - 40px));background:#0a0a0a;border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.45);animation:in .5s cubic-bezier(.2,.7,.2,1) both}" +
+    "@keyframes in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}" +
+    "@media (prefers-reduced-motion:reduce){.card{animation:none}}" +
+    ".top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}" +
+    ".label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgba(245,245,245,.55)}" +
+    "button{all:unset;cursor:pointer;box-sizing:border-box}" +
+    ".x{width:28px;height:28px;border-radius:50%;text-align:center;line-height:28px;font-size:16px;color:rgba(245,245,245,.7)}" +
+    ".x:hover,.x:focus-visible{background:rgba(255,255,255,.1);color:#fff}" +
+    "h2{margin:0 0 14px;font-size:20px;font-weight:600;letter-spacing:-.02em;text-transform:lowercase}" +
+    ".grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}" +
+    "a{color:inherit;text-decoration:none}" +
+    ".item span{display:block;margin-top:6px;font-size:11px;color:rgba(245,245,245,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:lowercase}" +
+    ".thumb{aspect-ratio:4/3;border-radius:10px;background:#1c1c1c center/cover no-repeat;transition:opacity .2s}" +
+    ".item:hover .thumb{opacity:.8}" +
+    ".cta{display:flex;justify-content:space-between;align-items:center;background:#f5f5f5;color:#0a0a0a;border-radius:999px;padding:12px 18px;font-size:14px;font-weight:500}" +
+    ".cta:hover{background:#fff}" +
+    ".pill{display:inline-flex;gap:8px;align-items:center;background:#0a0a0a;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:10px 16px;font-size:13px;color:#f5f5f5}" +
+    ".pill:hover{border-color:rgba(255,255,255,.5)}" +
+    "a:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:2px}" +
+    "[hidden]{display:none!important}";
+
+  function el(tag, className, text) {
+    var e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  function workLink(href, className) {
+    var a = el("a", className);
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.addEventListener("click", function () {
+      send("cta", { target: href });
+      analytics("quote_work_click", { link_url: href });
+      flush(false);
+    });
+    return a;
+  }
+
+  var shown = false;
+  function showCard() {
+    if (shown) return;
+    shown = true;
+
+    var host = document.createElement("div");
+    var root = host.attachShadow({ mode: "open" });
+    var style = document.createElement("style");
+    style.textContent = CSS;
+    var wrap = el("div", "wrap");
+
+    var box = el("div", "card");
+    box.setAttribute("role", "complementary");
+    box.setAttribute("aria-label", copy.title);
+    var top = el("div", "top");
+    top.appendChild(el("span", "label", copy.label));
+    var close = el("button", "x", "×");
+    close.setAttribute("aria-label", copy.close);
+    top.appendChild(close);
+    box.appendChild(top);
+    box.appendChild(el("h2", "", copy.title));
+
+    if (card.work && card.work.length) {
+      var grid = el("div", "grid");
+      card.work.forEach(function (project) {
+        var item = workLink(project.href, "item");
+        var thumb = el("div", "thumb");
+        if (project.cover) thumb.style.backgroundImage = 'url("' + String(project.cover).replace(/"/g, "%22") + '")';
+        item.appendChild(thumb);
+        item.appendChild(el("span", "", project.name));
+        grid.appendChild(item);
+      });
+      box.appendChild(grid);
+    }
+
+    var cta = workLink(card.workUrl, "cta");
+    cta.appendChild(el("span", "", copy.cta));
+    cta.appendChild(el("span", "", "→"));
+    box.appendChild(cta);
+
+    var pill = el("button", "pill", card.brand + " · " + copy.open + " ↗");
+    pill.hidden = true;
+
+    close.addEventListener("click", function () { box.hidden = true; pill.hidden = false; });
+    pill.addEventListener("click", function () { box.hidden = false; pill.hidden = true; });
+
+    wrap.appendChild(box);
+    wrap.appendChild(pill);
+    root.appendChild(style);
+    root.appendChild(wrap);
+    document.body.appendChild(host);
+  }
 })();
