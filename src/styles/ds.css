@@ -367,16 +367,4 @@
   .proposal-gate-note {
     @apply max-w-md normal-case tracking-normal;
   }
-
-  .proposal-admin-table {
-    @apply w-full border-collapse text-left text-sm;
-  }
-
-  .proposal-admin-table th {
-    @apply ds-label border-b border-fg/15 px-3 py-3 font-medium;
-  }
-
-  .proposal-admin-table td {
-    @apply border-b border-fg/10 px-3 py-3 align-top tabular-nums;
-  }
 }

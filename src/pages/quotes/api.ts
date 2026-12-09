@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
-import { body, json, sameOrigin } from "../../../lib/proposals/http";
-import { grant, isAdmin, publish, revoke, setArchived, stats } from "../../../lib/proposals/store";
+import { body, json, sameOrigin } from "../../lib/proposals/http";
+import { grant, isAdmin, publish, revoke, setArchived, stats } from "../../lib/proposals/store";
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const KNOWN_ERRORS = new Set(["bad_slug", "missing_fields", "not_found", "weak_code", "bad_pdf"]);
@@ -41,7 +41,7 @@ export const POST: APIRoute = async ({ request }) => {
   } catch (error) {
     const code = error instanceof Error ? error.message : "";
     if (KNOWN_ERRORS.has(code)) return json({ ok: false, error: code }, 400);
-    console.error("[proposals] admin", error);
+    console.error("[proposals] api", error);
     return json({ ok: false, error: "unavailable" }, 503);
   }
 };
