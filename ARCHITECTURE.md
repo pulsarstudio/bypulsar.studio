@@ -145,7 +145,7 @@ Esta sección lista todo lo que está como TODO. Cuando se reemplace por valor r
 - `proposals.adminKeyHash` es el SHA-256 de la clave de admin (256 bits al azar): puede estar en el repo; la clave no. Para rotarla: generar otra, cambiar el hash, desplegar.
 - [ ] Firestore y Storage activados en `bypulsar-studio`, con reglas que nieguen todo a clientes (el servidor no pasa por las reglas).
 - [ ] Confirmar el nombre del bucket en `proposals.bucket`.
-- [ ] Beam: conectar las métricas (pendiente de definir).
+- [ ] Cadence será el admin: crear cotizaciones y leer sus métricas allí; entonces `/quotes/admin` se quita. Hasta entonces el panel solo publica y reparte códigos: los eventos se siguen guardando en Firestore (`/quotes/admin/api`, acción `stats`) pero no se muestran, y las métricas se miran en GA4.
 - En local: emuladores de Firestore y Storage (`FIRESTORE_EMULATOR_HOST`, `FIREBASE_STORAGE_EMULATOR_HOST`).
 
 ### Cadence — páginas públicas
