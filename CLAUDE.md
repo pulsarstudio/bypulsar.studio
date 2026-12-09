@@ -80,6 +80,8 @@ src/
   pages/cadence/          /cadence y /cadence/legal (privacidad de la app de Cadence)
   pages/work/             /work (rejilla con filtros por disciplina) y /work/<slug> (ficha del proyecto)
   lib/cadence/            lectura (solo lectura) de los proyectos del estudio en Cadence: client.ts + types.ts
+  pages/quotes/           /quotes/<slug> (propuesta privada tras código de acceso) y /quotes/admin
+  lib/proposals/          propuestas privadas: store.ts (Firestore + Storage, solo servidor), viewer.client.js (tracker + tarjeta final)
   lib/work.ts             lo que pintan las páginas de Work a partir de esos proyectos
   config.ts               brand/team/services/social — si cambia copy, cambia aquí
 
@@ -101,6 +103,7 @@ CLAUDE.md        este archivo
 | Añadir GA4 / Clarity | `src/config.ts → tracking` (IDs) — el gating ya está en `Layout.astro` y `ConsentBanner.astro` |
 | Cambiar la política de privacidad de Cadence | `src/i18n/dict.ts` (`cadence.legal.*`, en/es/fr) + subir `cadence.privacy.version` / `updated` en `src/config.ts` |
 | Enlazar desde la app a una página en un idioma | `?lang=es` (o `en`, `fr`) en la URL |
+| Publicar una propuesta / dar un código / ver métricas | `/quotes/admin` (clave de admin). Nunca commitear el HTML de una propuesta: el repo es público |
 | Añadir nueva sección a la home | crear `src/components/X.astro` usando `ds-section` + `ds-section-inner`, importar en `src/pages/index.astro` |
 
 ## Comandos

@@ -301,3 +301,9 @@ Cuando aparezca un nuevo patrón:
 4. Buscar usos previos del patrón Tailwind apilado y reemplazar
 
 **Regla operativa:** este archivo es la fuente de verdad de "qué clases existen". Si no está aquí, no existe oficialmente.
+
+### Quotes (propuestas privadas)
+
+- `ds-input` — campo de texto en pill sobre fondo oscuro (gemelo de `ds-btn`). `ds-textarea` igual con `rounded-3xl`.
+- `proposal-gate*` — la puerta de `/quotes/<slug>`: wordmark arriba, bloque de título + formulario, nota abajo.
+- `proposal-admin-table` — tabla de métricas de `/quotes/admin`.

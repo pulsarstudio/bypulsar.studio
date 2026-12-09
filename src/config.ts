@@ -182,3 +182,16 @@ export const tracking = {
   // TODO: Microsoft Clarity project ID
   clarityId: "",
 } as const;
+
+// Private proposals at /quotes/<slug>. Nothing about a proposal lives in this repo:
+// the HTML sits in Firebase Storage, access codes (hashed) and views in Firestore.
+// `adminKeyHash` is the SHA-256 of the admin key (a 256-bit random value), so it
+// is safe here; the key itself never is. Empty = /quotes/admin is off.
+export const proposals = {
+  projectId: "bypulsar-studio",
+  bucket: "bypulsar-studio.firebasestorage.app",
+  adminKeyHash: "6593a183b077508ca78e5f44806923cff764b7a5e8292532c14321c782fe287b",
+  sessionDays: 30,
+  maxFailedUnlocks: 10,
+  lockMinutes: 15,
+} as const;

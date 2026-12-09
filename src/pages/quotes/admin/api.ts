@@ -1,0 +1,39 @@
+import type { APIRoute } from "astro";
+import { body, json, sameOrigin } from "../../../lib/proposals/http";
+import { grant, isAdmin, publish, revoke, setArchived, stats } from "../../../lib/proposals/store";
+
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+const KNOWN_ERRORS = new Set(["bad_slug", "missing_fields", "not_found", "weak_code"]);
+
+export const POST: APIRoute = async ({ request }) => {
+  if (!sameOrigin(request)) return json({ ok: false, error: "forbidden" }, 403);
+  const input = await body(request);
+  if (!isAdmin(input.key)) return json({ ok: false, error: "forbidden" }, 403);
+
+  try {
+    switch (input.action) {
+      case "stats":
+        return json({ ok: true, proposals: await stats() });
+      case "publish":
+        return json({
+          ok: true,
+          ...(await publish({ slug: text(input.slug), title: text(input.title), client: text(input.client), html: text(input.html) })),
+        });
+      case "grant":
+        return json({ ok: true, ...(await grant(text(input.slug), text(input.label), text(input.code) || undefined)) });
+      case "revoke":
+        await revoke(text(input.slug), text(input.accessId));
+        return json({ ok: true });
+      case "archive":
+        await setArchived(text(input.slug), input.archived === true);
+        return json({ ok: true });
+      default:
+        return json({ ok: false, error: "unknown_action" }, 400);
+    }
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (KNOWN_ERRORS.has(code)) return json({ ok: false, error: code }, 400);
+    console.error("[proposals] admin", error);
+    return json({ ok: false, error: "unavailable" }, 503);
+  }
+};

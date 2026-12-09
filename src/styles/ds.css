@@ -331,3 +331,52 @@
     @apply mt-2 text-lg leading-snug text-fg md:text-xl;
   }
 }
+
+@layer components {
+  /* ─── Private proposals (/quotes) ──────────────────────────── */
+
+  /* Text field on the dark surface: the pill twin of ds-btn. */
+  .ds-input {
+    @apply w-full rounded-full border border-fg/20 bg-transparent px-6 py-3 text-sm text-fg transition-colors duration-200 placeholder:text-fg/40 focus:border-fg/70 focus:outline-none;
+  }
+
+  .ds-textarea {
+    @apply ds-input rounded-3xl;
+  }
+
+  .proposal-gate {
+    @apply flex min-h-svh flex-col justify-between gap-16 px-6 py-8 md:px-10;
+  }
+
+  .proposal-gate-body {
+    @apply w-full max-w-2xl;
+  }
+
+  .proposal-gate-form {
+    @apply flex max-w-md flex-col gap-3 sm:flex-row;
+  }
+
+  .proposal-gate-form[hidden] {
+    display: none;
+  }
+
+  .proposal-gate-status {
+    @apply mt-5 min-h-6 text-sm text-fg/80;
+  }
+
+  .proposal-gate-note {
+    @apply max-w-md normal-case tracking-normal;
+  }
+
+  .proposal-admin-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .proposal-admin-table th {
+    @apply ds-label border-b border-fg/15 px-3 py-3 font-medium;
+  }
+
+  .proposal-admin-table td {
+    @apply border-b border-fg/10 px-3 py-3 align-top tabular-nums;
+  }
+}
