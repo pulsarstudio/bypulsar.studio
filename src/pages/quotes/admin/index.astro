@@ -1,6 +1,7 @@
 ---
-// Internal tool for the two of us: publish a quote (what the page presents and
-// the PDF with the price), hand out access codes, read who opened it. Everything goes through ./api with the admin key, which
+// Internal tool for the two of us, until Cadence takes it over: publish a quote
+// (what the page presents and the PDF with the price) and hand out access
+// codes. Views are recorded but not shown here: for now they are read in GA4. Everything goes through ./api with the admin key, which
 // stays in this tab's memory and nowhere else.
 import Layout from "../../../layouts/Layout.astro";
 import { brand, services } from "../../../config";
@@ -71,15 +72,10 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
 </Layout>
 
 <script>
-  type Viewer = {
-    accessId: string; label: string; revoked: boolean; unlocks: number; opens: number; sessions: number;
-    firstSeen: string | null; lastSeen: string | null; activeMs: number; furthestSlide: number; slides: number;
-    reachedEnd: boolean; downloads: number; workClicks: number; clicks: { href: string; count: number }[]; countries: string[];
-  };
+  type Viewer = { accessId: string; label: string; revoked: boolean };
   type Proposal = {
     slug: string; title: string; client: string; intro: string; lang: string; hasPdf: boolean;
-    services: { key: string; note: string }[]; archived: boolean; updatedAt: string | null; failedUnlocks: number;
-    slideMs: number[]; viewers: Viewer[]; recent: { at: string | null; type: string; label: string | null; detail: string }[];
+    services: { key: string; note: string }[]; archived: boolean; updatedAt: string | null; viewers: Viewer[];
   };
 
   const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -92,7 +88,6 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
 
   const say = (message: string) => { status.textContent = message; };
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
-  const duration = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
 
   function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -141,34 +136,17 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
       const section = el("section", "mb-20");
       const url = `${location.origin}/quotes/${proposal.slug}`;
       section.append(el("h2", "ds-heading-sub mb-2 lowercase", `${proposal.title}${proposal.archived ? " (archived)" : ""}`));
-      section.append(el("p", "ds-label mb-6", `${proposal.client || "—"} · ${url} · updated ${when(proposal.updatedAt)} · ${proposal.hasPdf ? "PDF attached" : "no PDF yet"} · ${proposal.failedUnlocks} failed unlocks`));
+      section.append(el("p", "ds-label mb-6", `${proposal.client || "—"} · ${url} · updated ${when(proposal.updatedAt)} · ${proposal.hasPdf ? "PDF attached" : "no PDF yet"}`));
 
-      const scroller = el("div", "mb-6 overflow-x-auto");
-      const table = el("table", "proposal-admin-table");
-      table.append(row(["Who", "Opens", "Sessions", "First seen", "Last seen", "Reading time", "Reached", "PDF", "Work clicks", "Links clicked", ""], "th"));
+      const table = el("table", "proposal-admin-table mb-6");
+      table.append(row(["Access code given to", ""], "th"));
       for (const viewer of proposal.viewers) {
-        const links = el("div");
-        for (const click of viewer.clicks.slice(0, 5)) links.append(el("div", "", `${click.count}× ${click.href}`));
         table.append(row([
-          `${viewer.label}${viewer.revoked ? " (revoked)" : ""}${viewer.countries.length ? ` · ${viewer.countries.join(", ")}` : ""}`,
-          String(viewer.opens),
-          String(viewer.sessions),
-          when(viewer.firstSeen),
-          when(viewer.lastSeen),
-          duration(viewer.activeMs),
-          viewer.slides ? `${viewer.furthestSlide}/${viewer.slides}${viewer.reachedEnd ? " · end" : ""}` : viewer.reachedEnd ? "end" : "—",
-          viewer.downloads ? `${viewer.downloads}×` : "—",
-          String(viewer.workClicks),
-          links,
+          `${viewer.label}${viewer.revoked ? " (revoked)" : ""}`,
           viewer.revoked ? "" : action("Revoke", async () => { await call("revoke", { slug: proposal.slug, accessId: viewer.accessId }); await refresh(); }),
         ]));
       }
-      scroller.append(table);
-      section.append(scroller);
-
-      if (proposal.slideMs.some((ms) => ms > 0)) {
-        section.append(el("p", "ds-label mb-10", `Time per section: ${proposal.slideMs.map((ms, i) => `${i + 1}· ${duration(ms)}`).join("   ")}`));
-      }
+      if (proposal.viewers.length > 0) section.append(table);
 
       const grantForm = el("form", "proposal-gate-form mb-6");
       const who = el("input", "ds-input");
@@ -208,14 +186,6 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
         await refresh();
       }));
 
-      if (proposal.recent.length > 0) {
-        const details = el("details", "mt-8");
-        details.append(el("summary", "ds-label cursor-pointer", "Recent activity"));
-        const activity = el("table", "proposal-admin-table mt-4");
-        for (const event of proposal.recent) activity.append(row([when(event.at), event.label ?? "—", event.type, event.detail]));
-        details.append(activity);
-        section.append(details);
-      }
       list.append(section);
     }
   }
