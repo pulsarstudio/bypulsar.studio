@@ -1,9 +1,10 @@
 ---
-// Internal tool for the two of us: publish a proposal, hand out access codes,
-// read who opened it. Everything goes through ./api with the admin key, which
+// Internal tool for the two of us: publish a quote (what the page presents and
+// the PDF with the price), hand out access codes, read who opened it. Everything goes through ./api with the admin key, which
 // stays in this tab's memory and nowhere else.
 import Layout from "../../../layouts/Layout.astro";
-import { brand } from "../../../config";
+import { brand, services } from "../../../config";
+import { LOCALES } from "../../../i18n/dict";
 import { PRIVATE_HEADERS } from "../../../lib/proposals/http";
 
 for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.headers.set(name, value);
@@ -28,12 +29,37 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
           <form class="grid max-w-2xl gap-3" method="post" data-admin-publish>
             <label class="sr-only" for="pub-slug">Slug</label>
             <input id="pub-slug" name="slug" class="ds-input" placeholder="project-name (the URL: /quotes/project-name)" pattern="[a-z0-9][a-z0-9\-]{2,62}" required />
-            <label class="sr-only" for="pub-title">Title</label>
-            <input id="pub-title" name="title" class="ds-input" placeholder="Title" required />
             <label class="sr-only" for="pub-client">Client</label>
-            <input id="pub-client" name="client" class="ds-input" placeholder="Client" />
-            <label class="ds-label" for="pub-file">HTML file — publishing an existing slug replaces its document; codes and views stay</label>
-            <input id="pub-file" name="file" type="file" accept=".html,text/html" required />
+            <input id="pub-client" name="client" class="ds-input" placeholder="Client (shown as “Prepared for …”)" required />
+            <label class="sr-only" for="pub-title">Headline</label>
+            <input id="pub-title" name="title" class="ds-input" placeholder="Headline — the big line of the first screen" required />
+            <label class="sr-only" for="pub-intro">Opening lines</label>
+            <textarea id="pub-intro" name="intro" class="ds-textarea" rows="4" placeholder="Opening lines — why this, why them, why now"></textarea>
+            <label class="ds-label" for="pub-lang">Language of the page</label>
+            <select id="pub-lang" name="lang" class="ds-input">
+              {LOCALES.map((locale) => <option value={locale.code} selected={locale.code === "es"}>{locale.label}</option>)}
+            </select>
+
+            <fieldset class="mt-4 grid gap-3">
+              <legend class="ds-label mb-3">What they asked us to quote — tick it and say what it means for them</legend>
+              {services.map((service) => (
+                <div class="grid gap-2">
+                  <label class="flex items-center gap-3 text-sm">
+                    <input type="checkbox" name="service" value={service.i18nKey} />
+                    {service.title}
+                  </label>
+                  <textarea
+                    name={`note-${service.i18nKey}`}
+                    class="ds-textarea"
+                    rows="2"
+                    aria-label={`${service.title}: what it means for this client`}
+                    placeholder={`${service.title} for this client (optional)`}></textarea>
+                </div>
+              ))}
+            </fieldset>
+
+            <label class="ds-label mt-4" for="pub-file">The quote as PDF, with the price — leave empty to keep the one already published</label>
+            <input id="pub-file" name="file" type="file" accept="application/pdf,.pdf" />
             <div><button type="submit" class="ds-btn-primary-dark">Publish <span aria-hidden="true">→</span></button></div>
           </form>
         </section>
@@ -48,10 +74,11 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
   type Viewer = {
     accessId: string; label: string; revoked: boolean; unlocks: number; opens: number; sessions: number;
     firstSeen: string | null; lastSeen: string | null; activeMs: number; furthestSlide: number; slides: number;
-    reachedEnd: boolean; workClicks: number; clicks: { href: string; count: number }[]; countries: string[];
+    reachedEnd: boolean; downloads: number; workClicks: number; clicks: { href: string; count: number }[]; countries: string[];
   };
   type Proposal = {
-    slug: string; title: string; client: string; archived: boolean; updatedAt: string | null; failedUnlocks: number;
+    slug: string; title: string; client: string; intro: string; lang: string; hasPdf: boolean;
+    services: { key: string; note: string }[]; archived: boolean; updatedAt: string | null; failedUnlocks: number;
     slideMs: number[]; viewers: Viewer[]; recent: { at: string | null; type: string; label: string | null; detail: string }[];
   };
 
@@ -114,11 +141,11 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
       const section = el("section", "mb-20");
       const url = `${location.origin}/quotes/${proposal.slug}`;
       section.append(el("h2", "ds-heading-sub mb-2 lowercase", `${proposal.title}${proposal.archived ? " (archived)" : ""}`));
-      section.append(el("p", "ds-label mb-6", `${proposal.client || "—"} · ${url} · updated ${when(proposal.updatedAt)} · ${proposal.failedUnlocks} failed unlocks`));
+      section.append(el("p", "ds-label mb-6", `${proposal.client || "—"} · ${url} · updated ${when(proposal.updatedAt)} · ${proposal.hasPdf ? "PDF attached" : "no PDF yet"} · ${proposal.failedUnlocks} failed unlocks`));
 
       const scroller = el("div", "mb-6 overflow-x-auto");
       const table = el("table", "proposal-admin-table");
-      table.append(row(["Who", "Opens", "Sessions", "First seen", "Last seen", "Reading time", "Reached", "Work clicks", "Links clicked", ""], "th"));
+      table.append(row(["Who", "Opens", "Sessions", "First seen", "Last seen", "Reading time", "Reached", "PDF", "Work clicks", "Links clicked", ""], "th"));
       for (const viewer of proposal.viewers) {
         const links = el("div");
         for (const click of viewer.clicks.slice(0, 5)) links.append(el("div", "", `${click.count}× ${click.href}`));
@@ -130,6 +157,7 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
           when(viewer.lastSeen),
           duration(viewer.activeMs),
           viewer.slides ? `${viewer.furthestSlide}/${viewer.slides}${viewer.reachedEnd ? " · end" : ""}` : viewer.reachedEnd ? "end" : "—",
+          viewer.downloads ? `${viewer.downloads}×` : "—",
           String(viewer.workClicks),
           links,
           viewer.revoked ? "" : action("Revoke", async () => { await call("revoke", { slug: proposal.slug, accessId: viewer.accessId }); await refresh(); }),
@@ -139,7 +167,7 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
       section.append(scroller);
 
       if (proposal.slideMs.some((ms) => ms > 0)) {
-        section.append(el("p", "ds-label mb-10", `Time per slide: ${proposal.slideMs.map((ms, i) => `${i + 1}· ${duration(ms)}`).join("   ")}`));
+        section.append(el("p", "ds-label mb-10", `Time per section: ${proposal.slideMs.map((ms, i) => `${i + 1}· ${duration(ms)}`).join("   ")}`));
       }
 
       const grantForm = el("form", "proposal-gate-form mb-6");
@@ -161,6 +189,20 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
       });
       section.append(grantForm);
 
+      section.append(action("Edit", async () => {
+        const field = (name: string) => publishForm.elements.namedItem(name) as HTMLInputElement;
+        field("slug").value = proposal.slug;
+        field("client").value = proposal.client;
+        field("title").value = proposal.title;
+        field("intro").value = proposal.intro;
+        field("lang").value = proposal.lang;
+        for (const box of publishForm.querySelectorAll<HTMLInputElement>('input[name="service"]')) {
+          const entry = proposal.services.find((service) => service.key === box.value);
+          box.checked = Boolean(entry);
+          field(`note-${box.value}`).value = entry?.note ?? "";
+        }
+        publishForm.scrollIntoView({ block: "start" });
+      }), " ");
       section.append(action(proposal.archived ? "Unarchive" : "Archive (closes it for everyone)", async () => {
         await call("archive", { slug: proposal.slug, archived: !proposal.archived });
         await refresh();
@@ -197,16 +239,36 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
     }
   });
 
+  function base64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+      reader.onerror = () => reject(new Error("unreadable_file"));
+      reader.readAsDataURL(file);
+    });
+  }
+
   publishForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(publishForm);
     const file = data.get("file") as File;
+    const chosen = data.getAll("service").map((key) => ({ key: String(key), note: String(data.get(`note-${String(key)}`) ?? "") }));
     try {
+      if (chosen.length === 0) throw new Error("tick at least one service");
       say("Publishing…");
-      const answer = await call("publish", { slug: data.get("slug"), title: data.get("title"), client: data.get("client"), html: await file.text() });
+      const answer = await call("publish", {
+        slug: data.get("slug"),
+        client: data.get("client"),
+        title: data.get("title"),
+        intro: data.get("intro"),
+        lang: data.get("lang"),
+        services: chosen,
+        pdf: file.size > 0 ? await base64(file) : "",
+      });
       publishForm.reset();
       await refresh();
       say(`${answer.created ? "Published" : "Updated"}: /quotes/${String(answer.slug)}. Now create an access code for each person.`);
     } catch (error) { say(`Error: ${(error as Error).message}`); }
+    status.scrollIntoView({ block: "center" });
   });
 </script>

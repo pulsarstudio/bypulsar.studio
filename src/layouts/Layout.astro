@@ -1,7 +1,7 @@
 ---
 import "../styles/globals.css";
 import { brand, tracking } from "../config";
-import { dict, DEFAULT_LOCALE } from "../i18n/dict";
+import { dict, DEFAULT_LOCALE, type Locale } from "../i18n/dict";
 import IntroOverlay from "../components/IntroOverlay.astro";
 import ConsentBanner from "../components/ConsentBanner.astro";
 import CursorGlow from "../components/CursorGlow.astro";
@@ -14,19 +14,22 @@ interface Props {
   title?: string;
   description?: string;
   intro?: boolean;
+  /** A page written for one reader in one language (a quote) opens in it, whatever was saved. */
+  lang?: Locale;
 }
 
 const {
   title = `${brand.name} — ${brand.tagline}`,
   description = brand.description,
   intro = true,
+  lang,
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, brand.url).toString();
 ---
 
 <!doctype html>
-<html lang={DEFAULT_LOCALE} class:list={["bg-bg text-fg antialiased", { "intro-skip": !intro }]}>
+<html lang={lang ?? DEFAULT_LOCALE} data-page-lang={lang} class:list={["bg-bg text-fg antialiased", { "intro-skip": !intro }]}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -90,6 +93,8 @@ const canonical = new URL(Astro.url.pathname, brand.url).toString();
             const q = new URLSearchParams(location.search).get("lang");
             if (q && DICT[q]) return q;
           } catch (_) {}
+          const own = document.documentElement.dataset.pageLang;
+          if (own && DICT[own]) return own;
           try {
             const v = localStorage.getItem(KEY);
             if (v && DICT[v]) return v;

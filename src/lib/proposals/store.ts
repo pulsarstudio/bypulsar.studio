@@ -1,19 +1,20 @@
-// Private proposals: who may open one, the document itself, and what each
-// viewer did with it. Server only; a browser never talks to Firebase here.
+// Private quotes: who may open one, what it presents (the services the client
+// asked us to quote, and the PDF with the price), and what each viewer did. Server only; a browser never talks to Firebase here.
 //
 // Firestore
-//   proposals/{slug}                 title, client, storagePath, archived
+//   proposals/{slug}                 title, client, intro, lang, services, pdfPath, archived
 //   proposals/{slug}/access/{id}     label (who the code was given to), salt, hash, revoked
 //   proposals/{slug}/events/{id}     type, data, accessId, label, session, at
 //   proposalSessions/{sha256(token)} slug, accessId, label, expiresAt
 //   proposalAttempts/{slug}          failed unlocks, for the lock
 // Storage
-//   proposals/{slug}/{version}.html
+//   proposals/{slug}/{version}.pdf
 
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { proposals as settings } from "../../config";
+import { proposals as settings, services as studioServices } from "../../config";
+import { DEFAULT_LOCALE, LOCALES, type Locale } from "../../i18n/dict";
 import { bucket, db } from "./firebase";
 
 const scrypt = promisify(scryptCallback) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
@@ -21,14 +22,31 @@ const scrypt = promisify(scryptCallback) as (password: string, salt: Buffer, key
 const SLUG = /^[a-z0-9][a-z0-9-]{2,62}$/;
 const RESERVED = new Set(["admin"]);
 const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-const HTML_CACHE_MS = 5 * 60_000;
+const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const MAX_EVENTS_PER_SESSION = 5_000;
 const MAX_EVENTS_PER_CALL = 40;
 const STATS_EVENTS = 5_000;
 
 export const VIEWER_EVENTS = ["slide", "end", "click", "cta"] as const;
 export type ViewerEventType = (typeof VIEWER_EVENTS)[number];
-export type EventType = ViewerEventType | "unlock" | "unlock_fail" | "open";
+export type EventType = ViewerEventType | "unlock" | "unlock_fail" | "open" | "download";
+
+export interface QuoteService {
+  /** A service of the studio: `i18nKey` in config.ts → services. */
+  key: string;
+  /** What this service means for this client, in our own words. */
+  note: string;
+}
+
+export interface Quote {
+  slug: string;
+  title: string;
+  client: string;
+  intro: string;
+  lang: Locale;
+  services: QuoteService[];
+  hasPdf: boolean;
+}
 
 export interface Session {
   id: string;
@@ -146,25 +164,20 @@ async function sessionOf(slug: string, token: string | undefined): Promise<Sessi
   return { id: snap.id.slice(0, 16), slug, accessId: data.accessId as string, label: data.label as string };
 }
 
-const documents = new Map<string, { at: number; html: string }>();
-
-async function readDocument(storagePath: string): Promise<string> {
-  const kept = documents.get(storagePath);
-  if (kept && Date.now() - kept.at < HTML_CACHE_MS) return kept.html;
-  const [bytes] = await bucket().file(storagePath).download();
-  const html = bytes.toString("utf8");
-  documents.set(storagePath, { at: Date.now(), html });
-  return html;
+function quoteOf(slug: string, data: FirebaseFirestore.DocumentData): Quote {
+  return {
+    slug,
+    title: (data.title as string | undefined) ?? "",
+    client: (data.client as string | undefined) ?? "",
+    intro: (data.intro as string | undefined) ?? "",
+    lang: LOCALES.some((locale) => locale.code === data.lang) ? (data.lang as Locale) : DEFAULT_LOCALE,
+    services: Array.isArray(data.services) ? (data.services as QuoteService[]) : [],
+    hasPdf: typeof data.pdfPath === "string",
+  };
 }
 
-export interface OpenProposal {
-  session: Session;
-  title: string;
-  html: string;
-}
-
-/** The document, only for a live session of a code that still stands. Records the view. */
-export async function open(slug: string, token: string | undefined): Promise<OpenProposal | null> {
+/** The quote's own record, only for a live session of a code that still stands. */
+async function allowed(slug: string, token: string | undefined) {
   const session = await sessionOf(slug, token);
   if (!session) return null;
 
@@ -174,10 +187,24 @@ export async function open(slug: string, token: string | undefined): Promise<Ope
   ]);
   const data = proposal.data();
   if (!data || data.archived === true || !access.exists || access.data()?.revoked !== false) return null;
+  return { session, data };
+}
 
-  const html = await readDocument(data.storagePath as string);
-  await logEvent(slug, "open", session);
-  return { session, title: data.title as string, html };
+/** What the page presents. Records the view. */
+export async function open(slug: string, token: string | undefined): Promise<Quote | null> {
+  const found = await allowed(slug, token);
+  if (!found) return null;
+  await logEvent(slug, "open", found.session);
+  return quoteOf(slug, found.data);
+}
+
+/** The PDF with the price. Records the download. */
+export async function download(slug: string, token: string | undefined): Promise<{ bytes: Buffer; name: string } | null> {
+  const found = await allowed(slug, token);
+  if (!found || typeof found.data.pdfPath !== "string") return null;
+  const [bytes] = await bucket().file(found.data.pdfPath).download();
+  await logEvent(slug, "download", found.session);
+  return { bytes, name: (found.data.pdfName as string | undefined) ?? `${slug}.pdf` };
 }
 
 // ─── Track ─────────────────────────────────────────────────────────
@@ -236,33 +263,57 @@ export function isAdmin(key: unknown): boolean {
   return given.length === kept.length && timingSafeEqual(given, kept);
 }
 
-export async function publish(input: { slug: string; title: string; client: string; html: string }) {
-  const { slug, html } = input;
+export interface PublishInput {
+  slug: string;
+  title: string;
+  client: string;
+  intro: string;
+  lang: string;
+  services: unknown;
+  /** Omitted when republishing keeps the PDF already there. */
+  pdf?: Buffer;
+}
+
+function cleanServices(raw: unknown): QuoteService[] {
+  if (!Array.isArray(raw)) return [];
+  const known = new Set(studioServices.map((service) => service.i18nKey));
+  return raw
+    .filter((entry): entry is { key: string; note?: unknown } => typeof entry === "object" && entry !== null && known.has((entry as { key?: string }).key ?? ""))
+    .map((entry) => ({ key: entry.key, note: (clip(entry.note, 1_000) ?? "").trim() }));
+}
+
+export async function publish(input: PublishInput) {
+  const { slug, pdf } = input;
   const title = input.title.trim().slice(0, 200);
-  const client = input.client.trim().slice(0, 200);
+  const client = input.client.trim().slice(0, 120);
+  const services = cleanServices(input.services);
   if (!isSlug(slug)) throw new Error("bad_slug");
-  if (!title || !html.trim()) throw new Error("missing_fields");
+  if (!title || !client || services.length === 0) throw new Error("missing_fields");
+  if (pdf && (pdf.length > MAX_PDF_BYTES || pdf.subarray(0, 5).toString("latin1") !== "%PDF-")) throw new Error("bad_pdf");
 
   const ref = proposalRef(slug);
   const existing = await ref.get();
-  const storagePath = `proposals/${slug}/${Date.now()}.html`;
-  await bucket().file(storagePath).save(html, {
-    contentType: "text/html; charset=utf-8",
-    metadata: { cacheControl: "private, no-store" },
-  });
+  const previous = existing.data()?.pdfPath as string | undefined;
+  const pdfPath = pdf ? `proposals/${slug}/${Date.now()}.pdf` : previous;
+  if (pdf && pdfPath) {
+    await bucket().file(pdfPath).save(pdf, { contentType: "application/pdf", metadata: { cacheControl: "private, no-store" } });
+  }
+
   await ref.set(
     {
       title,
       client,
-      storagePath,
+      intro: input.intro.trim().slice(0, 2_000),
+      lang: LOCALES.some((locale) => locale.code === input.lang) ? input.lang : DEFAULT_LOCALE,
+      services,
+      ...(pdfPath ? { pdfPath, pdfName: `pulsar-${slug}.pdf` } : {}),
       archived: false,
       updatedAt: FieldValue.serverTimestamp(),
       ...(existing.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
     },
     { merge: true },
   );
-  const previous = existing.data()?.storagePath as string | undefined;
-  if (previous) await bucket().file(previous).delete({ ignoreNotFound: true });
+  if (pdf && previous) await bucket().file(previous).delete({ ignoreNotFound: true });
   return { slug, created: !existing.exists };
 }
 
@@ -323,15 +374,13 @@ export interface ViewerStats {
   furthestSlide: number;
   slides: number;
   reachedEnd: boolean;
+  downloads: number;
   workClicks: number;
   clicks: { href: string; count: number }[];
   countries: string[];
 }
 
-export interface ProposalStats {
-  slug: string;
-  title: string;
-  client: string;
+export interface ProposalStats extends Quote {
   archived: boolean;
   updatedAt: string | null;
   failedUnlocks: number;
@@ -343,7 +392,7 @@ export interface ProposalStats {
 const iso = (value: unknown) => (value instanceof Timestamp ? value.toDate().toISOString() : null);
 
 function detailOf(type: string, data: Record<string, unknown>): string {
-  if (type === "slide") return `slide ${Number(data.i ?? 0) + 1}/${data.n ?? "?"} · ${Math.round(Number(data.ms ?? 0) / 1000)}s`;
+  if (type === "slide") return `section ${Number(data.i ?? 0) + 1}/${data.n ?? "?"} · ${Math.round(Number(data.ms ?? 0) / 1000)}s`;
   if (type === "click") return String(data.href ?? "");
   if (type === "cta") return String(data.target ?? "");
   if (type === "unlock" || type === "unlock_fail") return String(data.country ?? "");
@@ -374,6 +423,7 @@ export async function stats(): Promise<ProposalStats[]> {
           furthestSlide: 0,
           slides: 0,
           reachedEnd: false,
+          downloads: 0,
           workClicks: 0,
           clicks: [],
           countries: [],
@@ -408,6 +458,7 @@ export async function stats(): Promise<ProposalStats[]> {
         if (event.type === "unlock") viewer.unlocks += 1;
         if (event.type === "open") viewer.opens += 1;
         if (event.type === "end") viewer.reachedEnd = true;
+        if (event.type === "download") viewer.downloads += 1;
         if (event.type === "cta") viewer.workClicks += 1;
         if (event.type === "click" && typeof data.href === "string") {
           viewer.hrefs.set(data.href, (viewer.hrefs.get(data.href) ?? 0) + 1);
@@ -423,9 +474,7 @@ export async function stats(): Promise<ProposalStats[]> {
       }
 
       return {
-        slug: proposal.id,
-        title: proposal.data().title as string,
-        client: (proposal.data().client as string | undefined) ?? "",
+        ...quoteOf(proposal.id, proposal.data()),
         archived: proposal.data().archived === true,
         updatedAt: iso(proposal.data().updatedAt),
         failedUnlocks,
