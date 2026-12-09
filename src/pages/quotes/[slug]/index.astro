@@ -1,0 +1,102 @@
+---
+import Layout from "../../../layouts/Layout.astro";
+import { brand } from "../../../config";
+import { en } from "../../../i18n/dict";
+import { withViewer } from "../../../lib/proposals/embed";
+import { PRIVATE_HEADERS, tokenFor } from "../../../lib/proposals/http";
+import { open } from "../../../lib/proposals/store";
+
+const slug = Astro.params.slug ?? "";
+
+let unavailable = false;
+try {
+  const proposal = await open(slug, tokenFor(Astro.cookies, slug));
+  if (proposal) {
+    return new Response(await withViewer(proposal.html, slug), {
+      headers: { ...PRIVATE_HEADERS, "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
+} catch (error) {
+  console.error("[proposals] open", error);
+  unavailable = true;
+  Astro.response.status = 503;
+}
+
+for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.headers.set(name, value);
+---
+
+<Layout title={`${en["proposal.gate.title"]} — ${brand.name}`} intro={false}>
+  <main class="proposal-gate">
+    <a href="/" class="ds-logo">{brand.shortName.toLowerCase()}</a>
+
+    <div class="proposal-gate-body">
+      <p class="ds-label mb-6" data-i18n="proposal.gate.label">{en["proposal.gate.label"]}</p>
+      <h1 class="ds-heading-section mb-6" data-i18n="proposal.gate.title">{en["proposal.gate.title"]}</h1>
+      <p class="ds-body mb-10 max-w-md" data-i18n="proposal.gate.lead">{en["proposal.gate.lead"]}</p>
+
+      <form class="proposal-gate-form" method="post" data-proposal-gate data-slug={slug} novalidate>
+        <label class="sr-only" for="proposal-code" data-i18n="proposal.gate.code">{en["proposal.gate.code"]}</label>
+        <input
+          id="proposal-code"
+          name="code"
+          type="password"
+          class="ds-input"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+          maxlength="200"
+          placeholder={en["proposal.gate.code"]}
+          data-i18n-attr-placeholder="proposal.gate.code"
+          aria-describedby="proposal-gate-status"
+        />
+        <button type="submit" class="ds-btn-primary-dark">
+          <span data-i18n="proposal.gate.submit">{en["proposal.gate.submit"]}</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </form>
+
+      <p id="proposal-gate-status" class="proposal-gate-status" role="alert" data-proposal-status>
+        {unavailable && <span data-i18n="proposal.gate.unavailable">{en["proposal.gate.unavailable"]}</span>}
+      </p>
+    </div>
+
+    <p class="ds-label proposal-gate-note" data-i18n="proposal.gate.note">{en["proposal.gate.note"]}</p>
+  </main>
+</Layout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("[data-proposal-gate]");
+  const status = document.querySelector<HTMLElement>("[data-proposal-status]");
+
+  function say(key: string) {
+    if (!status) return;
+    const span = document.createElement("span");
+    span.dataset.i18n = key;
+    status.replaceChildren(span);
+    const locale = document.documentElement.lang;
+    (window as unknown as { __pulsarSetLocale?: (code: string) => void }).__pulsarSetLocale?.(locale);
+  }
+
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = form.elements.namedItem("code") as HTMLInputElement;
+    const button = form.querySelector("button");
+    if (!input.value.trim()) return input.focus();
+
+    button?.setAttribute("disabled", "");
+    try {
+      const res = await fetch(`/quotes/${form.dataset.slug}/unlock`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code: input.value }),
+      });
+      if (res.ok) return location.reload();
+      say(res.status === 429 ? "proposal.gate.locked" : res.status === 401 ? "proposal.gate.invalid" : "proposal.gate.unavailable");
+      input.select();
+    } catch {
+      say("proposal.gate.unavailable");
+    }
+    button?.removeAttribute("disabled");
+  });
+</script>

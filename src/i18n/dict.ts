@@ -178,6 +178,17 @@ export const en: Dict = {
 
   // Language switcher
   "lang.label": "Language",
+
+  // Private proposals (/quotes/<slug>)
+  "proposal.gate.label": "private channel",
+  "proposal.gate.title": "this signal is for you.",
+  "proposal.gate.lead": "This proposal is private. Enter the access code we sent you to open it.",
+  "proposal.gate.code": "Access code",
+  "proposal.gate.submit": "Open",
+  "proposal.gate.invalid": "That code doesn't match. Check it and try again.",
+  "proposal.gate.locked": "Too many attempts. Try again in a few minutes.",
+  "proposal.gate.unavailable": "We couldn't open it right now. Try again in a moment.",
+  "proposal.gate.note": "We record when this proposal is opened and read, to follow up with you.",
 };
 
 export const es: Dict = {
@@ -328,6 +339,17 @@ export const es: Dict = {
   "consent.reject": "Rechazar",
 
   "lang.label": "Idioma",
+
+  // Private proposals (/quotes/<slug>)
+  "proposal.gate.label": "canal privado",
+  "proposal.gate.title": "esta señal es para ti.",
+  "proposal.gate.lead": "Esta propuesta es privada. Escribe el código de acceso que te enviamos para abrirla.",
+  "proposal.gate.code": "Código de acceso",
+  "proposal.gate.submit": "Abrir",
+  "proposal.gate.invalid": "Ese código no coincide. Revísalo y vuelve a intentarlo.",
+  "proposal.gate.locked": "Demasiados intentos. Vuelve a intentarlo en unos minutos.",
+  "proposal.gate.unavailable": "No hemos podido abrirla ahora. Vuelve a intentarlo en un momento.",
+  "proposal.gate.note": "Registramos cuándo se abre y se lee esta propuesta, para darte seguimiento.",
 };
 
 export const fr: Dict = {
@@ -478,6 +500,17 @@ export const fr: Dict = {
   "consent.reject": "Rejeter",
 
   "lang.label": "Langue",
+
+  // Private proposals (/quotes/<slug>)
+  "proposal.gate.label": "canal privé",
+  "proposal.gate.title": "ce signal est pour vous.",
+  "proposal.gate.lead": "Cette proposition est privée. Saisissez le code d'accès que nous vous avons envoyé pour l'ouvrir.",
+  "proposal.gate.code": "Code d'accès",
+  "proposal.gate.submit": "Ouvrir",
+  "proposal.gate.invalid": "Ce code ne correspond pas. Vérifiez-le et réessayez.",
+  "proposal.gate.locked": "Trop de tentatives. Réessayez dans quelques minutes.",
+  "proposal.gate.unavailable": "Impossible de l'ouvrir pour l'instant. Réessayez dans un moment.",
+  "proposal.gate.note": "Nous enregistrons l'ouverture et la lecture de cette proposition, pour assurer le suivi.",
 };
 
 export const dict: Record<Locale, Dict> = { en, es, fr };

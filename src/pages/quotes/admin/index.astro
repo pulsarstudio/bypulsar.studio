@@ -1,0 +1,212 @@
+---
+// Internal tool for the two of us: publish a proposal, hand out access codes,
+// read who opened it. Everything goes through ./api with the admin key, which
+// stays in this tab's memory and nowhere else.
+import Layout from "../../../layouts/Layout.astro";
+import { brand } from "../../../config";
+import { PRIVATE_HEADERS } from "../../../lib/proposals/http";
+
+for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.headers.set(name, value);
+---
+
+<Layout title={`Quotes — ${brand.name}`} intro={false}>
+  <main class="ds-section">
+    <div class="ds-section-inner">
+      <a href="/" class="ds-logo">{brand.shortName.toLowerCase()}</a>
+      <h1 class="ds-heading-section mb-10 mt-10">quotes.</h1>
+
+      <form class="proposal-gate-form" method="post" data-admin-login>
+        <label class="sr-only" for="admin-key">Admin key</label>
+        <input id="admin-key" name="key" type="password" class="ds-input" placeholder="Admin key" autocomplete="off" required />
+        <button type="submit" class="ds-btn-primary-dark">Enter <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="proposal-gate-status" role="alert" data-admin-status></p>
+
+      <div hidden data-admin-panel>
+        <section class="mb-16">
+          <h2 class="ds-heading-sub mb-6 lowercase">publish.</h2>
+          <form class="grid max-w-2xl gap-3" method="post" data-admin-publish>
+            <label class="sr-only" for="pub-slug">Slug</label>
+            <input id="pub-slug" name="slug" class="ds-input" placeholder="project-name (the URL: /quotes/project-name)" pattern="[a-z0-9][a-z0-9\-]{2,62}" required />
+            <label class="sr-only" for="pub-title">Title</label>
+            <input id="pub-title" name="title" class="ds-input" placeholder="Title" required />
+            <label class="sr-only" for="pub-client">Client</label>
+            <input id="pub-client" name="client" class="ds-input" placeholder="Client" />
+            <label class="ds-label" for="pub-file">HTML file — publishing an existing slug replaces its document; codes and views stay</label>
+            <input id="pub-file" name="file" type="file" accept=".html,text/html" required />
+            <div><button type="submit" class="ds-btn-primary-dark">Publish <span aria-hidden="true">→</span></button></div>
+          </form>
+        </section>
+
+        <div data-admin-list></div>
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  type Viewer = {
+    accessId: string; label: string; revoked: boolean; unlocks: number; opens: number; sessions: number;
+    firstSeen: string | null; lastSeen: string | null; activeMs: number; furthestSlide: number; slides: number;
+    reachedEnd: boolean; workClicks: number; clicks: { href: string; count: number }[]; countries: string[];
+  };
+  type Proposal = {
+    slug: string; title: string; client: string; archived: boolean; updatedAt: string | null; failedUnlocks: number;
+    slideMs: number[]; viewers: Viewer[]; recent: { at: string | null; type: string; label: string | null; detail: string }[];
+  };
+
+  const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+  const login = $<HTMLFormElement>("[data-admin-login]");
+  const panel = $("[data-admin-panel]");
+  const list = $("[data-admin-list]");
+  const status = $("[data-admin-status]");
+  const publishForm = $<HTMLFormElement>("[data-admin-publish]");
+  let key = "";
+
+  const say = (message: string) => { status.textContent = message; };
+  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
+  const duration = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
+
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  async function call(action: string, payload: Record<string, unknown> = {}) {
+    const res = await fetch("/quotes/admin/api", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ key, action, ...payload }),
+    });
+    const answer = (await res.json().catch(() => ({ ok: false, error: "unavailable" }))) as Record<string, unknown> & { ok: boolean; error?: string };
+    if (!answer.ok) throw new Error(answer.error ?? "unavailable");
+    return answer;
+  }
+
+  function row(cells: (string | Node)[], tag: "td" | "th" = "td") {
+    const tr = el("tr");
+    for (const cell of cells) {
+      const td = el(tag);
+      td.append(cell);
+      tr.append(td);
+    }
+    return tr;
+  }
+
+  function action(label: string, run: () => Promise<void>) {
+    const button = el("button", "ds-pill-outline", label);
+    button.type = "button";
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try { await run(); } catch (error) { say(`Error: ${(error as Error).message}`); }
+      button.disabled = false;
+    });
+    return button;
+  }
+
+  function draw(proposals: Proposal[]) {
+    list.replaceChildren();
+    if (proposals.length === 0) list.append(el("p", "ds-body", "No proposals yet."));
+
+    for (const proposal of proposals) {
+      const section = el("section", "mb-20");
+      const url = `${location.origin}/quotes/${proposal.slug}`;
+      section.append(el("h2", "ds-heading-sub mb-2 lowercase", `${proposal.title}${proposal.archived ? " (archived)" : ""}`));
+      section.append(el("p", "ds-label mb-6", `${proposal.client || "—"} · ${url} · updated ${when(proposal.updatedAt)} · ${proposal.failedUnlocks} failed unlocks`));
+
+      const scroller = el("div", "mb-6 overflow-x-auto");
+      const table = el("table", "proposal-admin-table");
+      table.append(row(["Who", "Opens", "Sessions", "First seen", "Last seen", "Reading time", "Reached", "Work clicks", "Links clicked", ""], "th"));
+      for (const viewer of proposal.viewers) {
+        const links = el("div");
+        for (const click of viewer.clicks.slice(0, 5)) links.append(el("div", "", `${click.count}× ${click.href}`));
+        table.append(row([
+          `${viewer.label}${viewer.revoked ? " (revoked)" : ""}${viewer.countries.length ? ` · ${viewer.countries.join(", ")}` : ""}`,
+          String(viewer.opens),
+          String(viewer.sessions),
+          when(viewer.firstSeen),
+          when(viewer.lastSeen),
+          duration(viewer.activeMs),
+          viewer.slides ? `${viewer.furthestSlide}/${viewer.slides}${viewer.reachedEnd ? " · end" : ""}` : viewer.reachedEnd ? "end" : "—",
+          String(viewer.workClicks),
+          links,
+          viewer.revoked ? "" : action("Revoke", async () => { await call("revoke", { slug: proposal.slug, accessId: viewer.accessId }); await refresh(); }),
+        ]));
+      }
+      scroller.append(table);
+      section.append(scroller);
+
+      if (proposal.slideMs.some((ms) => ms > 0)) {
+        section.append(el("p", "ds-label mb-10", `Time per slide: ${proposal.slideMs.map((ms, i) => `${i + 1}· ${duration(ms)}`).join("   ")}`));
+      }
+
+      const grantForm = el("form", "proposal-gate-form mb-6");
+      const who = el("input", "ds-input");
+      who.placeholder = "Who is this code for?";
+      who.required = true;
+      who.setAttribute("aria-label", "Who is this code for?");
+      const submit = el("button", "ds-btn-ghost-dark whitespace-nowrap", "New access code");
+      submit.type = "submit";
+      grantForm.append(who, submit);
+      grantForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        try {
+          const answer = await call("grant", { slug: proposal.slug, label: who.value });
+          await refresh();
+          say(`Code for ${String(answer.label)}: ${String(answer.code)} — shown once, copy it now. Link: ${url}`);
+          status.scrollIntoView({ block: "center" });
+        } catch (error) { say(`Error: ${(error as Error).message}`); }
+      });
+      section.append(grantForm);
+
+      section.append(action(proposal.archived ? "Unarchive" : "Archive (closes it for everyone)", async () => {
+        await call("archive", { slug: proposal.slug, archived: !proposal.archived });
+        await refresh();
+      }));
+
+      if (proposal.recent.length > 0) {
+        const details = el("details", "mt-8");
+        details.append(el("summary", "ds-label cursor-pointer", "Recent activity"));
+        const activity = el("table", "proposal-admin-table mt-4");
+        for (const event of proposal.recent) activity.append(row([when(event.at), event.label ?? "—", event.type, event.detail]));
+        details.append(activity);
+        section.append(details);
+      }
+      list.append(section);
+    }
+  }
+
+  async function refresh() {
+    const answer = await call("stats");
+    draw(answer.proposals as Proposal[]);
+  }
+
+  login.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    key = (login.elements.namedItem("key") as HTMLInputElement).value.trim();
+    try {
+      await refresh();
+      login.hidden = true;
+      panel.hidden = false;
+      say("");
+    } catch (error) {
+      key = "";
+      say((error as Error).message === "forbidden" ? "That key doesn't match." : "Couldn't reach the store. Try again.");
+    }
+  });
+
+  publishForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = new FormData(publishForm);
+    const file = data.get("file") as File;
+    try {
+      say("Publishing…");
+      const answer = await call("publish", { slug: data.get("slug"), title: data.get("title"), client: data.get("client"), html: await file.text() });
+      publishForm.reset();
+      await refresh();
+      say(`${answer.created ? "Published" : "Updated"}: /quotes/${String(answer.slug)}. Now create an access code for each person.`);
+    } catch (error) { say(`Error: ${(error as Error).message}`); }
+  });
+</script>

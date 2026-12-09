@@ -133,6 +133,19 @@ Esta sección lista todo lo que está como TODO. Cuando se reemplace por valor r
 - Los tipos de `src/lib/cadence/types.ts` son espejo a mano de `packages/db/src/work.ts` de Cadence.
 - El `about` de cada proyecto llega por idioma (`data-localized`), no del diccionario; cae al inglés si falta.
 
+### Quotes — propuestas privadas (`/quotes/<slug>`)
+
+- Una propuesta es un HTML completo (el deck) que solo se sirve tras escribir un código de acceso. **Nada de la propuesta vive en este repo** (es público): el HTML está en Firebase Storage (`proposals/<slug>/<versión>.html`), y en Firestore los códigos (solo su hash scrypt), las sesiones y los eventos. Todo se lee desde el servidor con `firebase-admin` y la cuenta de servicio de la función; el navegador nunca habla con Firebase.
+- Rutas: `/quotes/<slug>` (puerta o documento), `/quotes/<slug>/unlock` y `/quotes/<slug>/t` (POST JSON), `/quotes/admin` + `/quotes/admin/api` (publicar, crear/revocar códigos, métricas).
+- Un código por persona (`access.label`): así las métricas dicen quién abrió, cuánto leyó, hasta qué slide llegó y qué enlaces pulsó. 10 intentos fallidos en 15 min bloquean el slug (`config.ts → proposals`). La puerta responde igual para un slug que no existe.
+- El servidor inyecta en el documento el tracker y la tarjeta final que lleva a `/work` (`src/lib/proposals/viewer.client.js`, en shadow DOM). Detecta slides con `[data-slide]`, `.slide` o `section`.
+- La cookie se llama `__session` porque Firebase Hosting solo reenvía esa. Los cuerpos van en JSON: la función ya trae el body leído y Astro solo lo recompone bien como JSON.
+- `proposals.adminKeyHash` es el SHA-256 de la clave de admin (256 bits al azar): puede estar en el repo; la clave no. Para rotarla: generar otra, cambiar el hash, desplegar.
+- [ ] Firestore y Storage activados en `bypulsar-studio`, con reglas que nieguen todo a clientes (el servidor no pasa por las reglas).
+- [ ] Confirmar el nombre del bucket en `proposals.bucket`.
+- [ ] Beam: conectar las métricas (pendiente de definir).
+- En local: emuladores de Firestore y Storage (`FIRESTORE_EMULATOR_HOST`, `FIREBASE_STORAGE_EMULATOR_HOST`).
+
 ### Cadence — páginas públicas
 
 - [ ] `cadence.privacy.controller` — "Pulsar Studio" o la entidad legal (decide Alex)
