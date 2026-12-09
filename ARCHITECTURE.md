@@ -228,6 +228,7 @@ npm run preview   # Preview del build SSR
 - Banner inferior con `localStorage["ba-consent"]`
 - GA4 + Clarity cargan **solo tras "Aceptar"** (script tags con `type="text/plain"` + `data-consent-gated`, reactivados por JS al consent)
 - Sin aceptación → cero requests de tracking
+- Con aceptación, además de las páginas vistas, GA4 recibe `section_view` (cada `section[id]` que pasa por el centro de la pantalla) y `ui_click` (texto, destino y sección de cada enlace o botón pulsado). Lo que pasó antes de aceptar se envía en ese momento. Para verlos por sección o por enlace en GA4 hay que registrar `section`, `link_text` y `link_url` como dimensiones personalizadas.
 
 ### Pendiente
 

@@ -214,6 +214,51 @@ const canonical = new URL(Astro.url.pathname, brand.url).toString();
         })(window, document, "clarity", "script", "${tracking.clarityId}");
       `}></script>
     )}
+    {/* What gets seen and clicked, sent to GA4 as events. Nothing leaves the
+        page until the visitor accepts cookies: gtag only exists then, and
+        what happened before is sent at that moment. A quote reports its own. */}
+    {tracking.ga4Id && (
+      <script is:inline>
+        (function () {
+          if (document.getElementById("pulsar-proposal")) return;
+          var waiting = [];
+          function flush() {
+            if (typeof window.gtag !== "function") return false;
+            waiting.splice(0).forEach(function (event) { window.gtag("event", event[0], event[1]); });
+            return true;
+          }
+          function track(name, params) {
+            waiting.push([name, params]);
+            if (waiting.length > 50) waiting.shift();
+            flush();
+          }
+          var retry = setInterval(function () { if (flush()) clearInterval(retry); }, 1500);
+
+          document.addEventListener("click", function (event) {
+            var el = event.target && event.target.closest ? event.target.closest("a[href], button") : null;
+            if (!el || el.closest("#consent-banner")) return;
+            var section = el.closest("section[id]");
+            track("ui_click", {
+              link_text: (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80),
+              link_url: el.href || "",
+              section: section ? section.id : "",
+            });
+          }, true);
+
+          if ("IntersectionObserver" in window) {
+            var seen = {};
+            var observer = new IntersectionObserver(function (entries) {
+              entries.forEach(function (entry) {
+                if (!entry.isIntersecting || seen[entry.target.id]) return;
+                seen[entry.target.id] = true;
+                track("section_view", { section: entry.target.id });
+              });
+            }, { rootMargin: "-50% 0px -50% 0px" });
+            document.querySelectorAll("section[id]").forEach(function (section) { observer.observe(section); });
+          }
+        })();
+      </script>
+    )}
   </body>
 </html>
 
