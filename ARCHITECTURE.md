@@ -137,15 +137,15 @@ Esta sección lista todo lo que está como TODO. Cuando se reemplace por valor r
 
 - Una cotización es una presentación del estudio hecha para un cliente: titular e introducción propios, los servicios que pidió cotizar (de `config.ts → services`, cada uno con una nota "para ti"), cómo trabajamos, proyectos, equipo y, al final, el botón que descarga el PDF con el precio. Solo se ve tras escribir un código de acceso.
 - **Nada de una cotización vive en este repo** (es público): los textos, los códigos (solo su hash scrypt), las sesiones y los eventos están en Firestore, y el PDF en Firebase Storage (`proposals/<slug>/<versión>.pdf`). Todo se lee desde el servidor con `firebase-admin` y la cuenta de servicio de la función; el navegador nunca habla con Firebase y el PDF solo sale por `/quotes/<slug>/pdf` con sesión válida.
-- Rutas: `/quotes/<slug>` (puerta `QuoteGate` o presentación `QuotePresentation`), `/quotes/<slug>/unlock` y `/quotes/<slug>/t` (POST JSON), `/quotes/<slug>/pdf`, `/quotes/admin` + `/quotes/admin/api` (publicar, crear/revocar códigos, métricas).
+- Rutas: `/quotes/<slug>` (puerta `QuoteGate` o presentación `QuotePresentation`), `/quotes/<slug>/unlock` y `/quotes/<slug>/t` (POST JSON), `/quotes/<slug>/pdf`, `/quotes/api` (solo POST con la clave: publicar, crear/revocar códigos, archivar). No hay panel: se llama con `scripts/quote.mjs`.
 - Un código por persona (`access.label`): así las métricas dicen quién abrió, cuánto leyó, hasta qué sección llegó, qué enlaces pulsó y si descargó el PDF. 10 intentos fallidos en 15 min bloquean el slug (`config.ts → proposals`). La puerta responde igual para un slug que no existe.
 - `src/lib/proposals/viewer.client.js` mide el tiempo por sección (`[data-slide]`) y los clics. Si el visitante aceptó cookies, repite los eventos en GA4 (`quote_section`, `quote_end`, `quote_click`, `quote_work_click`, `quote_download`) con el slug y sin nombres: quién lee solo está en Firestore.
 - La página se abre en el idioma de la cotización (`Layout lang=`), no en el guardado por el visitante.
 - La cookie se llama `__session` porque Firebase Hosting solo reenvía esa. Los cuerpos van en JSON (el PDF, en base64): la función ya trae el body leído y Astro solo lo recompone bien como JSON.
-- `proposals.adminKeyHash` es el SHA-256 de la clave de admin (256 bits al azar): puede estar en el repo; la clave no. Para rotarla: generar otra, cambiar el hash, desplegar.
+- `proposals.adminKeyHash` es el SHA-256 de la clave de `/quotes/api` (256 bits al azar): puede estar en el repo; la clave no. Para rotarla: generar otra, cambiar el hash, desplegar.
 - [ ] Firestore y Storage activados en `bypulsar-studio`, con reglas que nieguen todo a clientes (el servidor no pasa por las reglas).
 - [ ] Confirmar el nombre del bucket en `proposals.bucket`.
-- [ ] Cadence será el admin: crear cotizaciones y leer sus métricas allí; entonces `/quotes/admin` se quita. Hasta entonces el panel solo publica y reparte códigos: los eventos se siguen guardando en Firestore (`/quotes/admin/api`, acción `stats`) pero no se muestran, y las métricas se miran en GA4.
+- [ ] Cadence será el admin: crear cotizaciones y leer sus métricas allí; entonces `/quotes/api` y `scripts/quote.mjs` se quitan. Hasta entonces no hay panel en la web: los eventos se guardan en Firestore y las métricas se miran en GA4.
 - En local: emuladores de Firestore y Storage (`FIRESTORE_EMULATOR_HOST`, `FIREBASE_STORAGE_EMULATOR_HOST`).
 
 ### Cadence — páginas públicas

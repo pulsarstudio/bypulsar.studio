@@ -184,9 +184,9 @@ export const tracking = {
 } as const;
 
 // Private proposals at /quotes/<slug>. Nothing about a proposal lives in this repo:
-// the HTML sits in Firebase Storage, access codes (hashed) and views in Firestore.
+// texts, access codes (hashed) and views sit in Firestore, the PDF in Firebase Storage.
 // `adminKeyHash` is the SHA-256 of the admin key (a 256-bit random value), so it
-// is safe here; the key itself never is. Empty = /quotes/admin is off.
+// is safe here; the key itself never is. Empty = /quotes/api is off.
 export const proposals = {
   projectId: "bypulsar-studio",
   bucket: "bypulsar-studio.firebasestorage.app",

@@ -20,7 +20,7 @@ import { bucket, db } from "./firebase";
 const scrypt = promisify(scryptCallback) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
 
 const SLUG = /^[a-z0-9][a-z0-9-]{2,62}$/;
-const RESERVED = new Set(["admin"]);
+const RESERVED = new Set(["admin", "api"]);
 const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const MAX_EVENTS_PER_SESSION = 5_000;
