@@ -15,8 +15,13 @@ export const PRIVATE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
 };
 
-/** For the deck, which the quote page shows in a frame of its own. */
-export const FRAMED_HEADERS: Record<string, string> = { ...PRIVATE_HEADERS, "X-Frame-Options": "SAMEORIGIN" };
+// A quote's demo is a small page of its own, shown in a frame of the quote.
+// `sandbox` keeps it apart from the site: no cookies, no reach into the page.
+export const EMBED_HEADERS: Record<string, string> = {
+  ...PRIVATE_HEADERS,
+  "X-Frame-Options": "SAMEORIGIN",
+  "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:",
+};
 
 function tokens(cookies: AstroCookies): Record<string, string> {
   try {

@@ -24,7 +24,5 @@ const title = quote ? `${quote.client} — ${brand.name}` : `${en["proposal.gate
 ---
 
 <Layout title={title} intro={false} lang={quote?.lang}>
-  {!quote && <QuoteGate slug={slug} unavailable={unavailable} />}
-  {quote && !quote.hasDeck && <QuotePresentation quote={quote} />}
-  {quote?.hasDeck && <iframe class="quote-deck" src={`/quotes/${quote.slug}/deck`} title={title} />}
+  {quote ? <QuotePresentation quote={quote} /> : <QuoteGate slug={slug} unavailable={unavailable} />}
 </Layout>

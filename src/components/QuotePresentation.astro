@@ -26,6 +26,10 @@ const asked = quote.services.flatMap((entry) => {
 const read = await readProjects();
 const projects = (read.state === "ok" ? homeProjects(read.data) : []).slice(0, 4);
 const steps = [0, 1, 2, 3];
+const blocks = quote.blocks;
+const file = (name: string) => `/quotes/${quote.slug}/a/${name}`;
+const number = (index: number) => String(index + 1).padStart(2, "0");
+const heroTags = blocks.flatMap((block) => (block.type === "scope" ? block.cards.map((card) => card.label ?? card.title) : []));
 const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: quote.slug }).replace(/</g, "\\u003c");
 ---
 
@@ -51,6 +55,7 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
             {asked.map((service) => (
               <li class="ds-pill" data-i18n={`services.${service.i18nKey}.title`}>{t[`services.${service.i18nKey}.title`]}</li>
             ))}
+            {asked.length === 0 && heroTags.map((tag) => <li class="ds-pill">{tag}</li>)}
           </ul>
           <p class="ds-label" aria-hidden="true"><span data-i18n="quote.scroll">{t["quote.scroll"]}</span> ↓</p>
         </footer>
@@ -58,51 +63,185 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
     </div>
   </section>
 
-  <section class="ds-section" data-slide>
-    <div class="ds-section-inner">
-      <p class="ds-label mb-6" data-i18n="quote.scope.eyebrow">{t["quote.scope.eyebrow"]}</p>
-      <h2 class="ds-heading-section mb-12 md:mb-20" data-i18n="quote.scope.title">{t["quote.scope.title"]}</h2>
-
-      <ol class="quote-services">
-        {asked.map((service, i) => (
-          <li class="quote-service">
-            <p class="ds-label">{String(i + 1).padStart(2, "0")}</p>
+  {blocks.map((block) => (
+    <section class="ds-section" data-slide>
+      <div class="ds-section-inner">
+        {block.type === "feature" && block.media && block.media.kind !== "embed" ? (
+          <div class="quote-split">
             <div>
-              <h3 class="quote-service-title" data-i18n={`services.${service.i18nKey}.title`}>{t[`services.${service.i18nKey}.title`]}</h3>
-              <p class="ds-body max-w-2xl" data-i18n={`services.${service.i18nKey}.lead`}>{t[`services.${service.i18nKey}.lead`]}</p>
-              <ul class="mt-6 flex flex-wrap gap-2">
-                {service.categories.map((category) => <li class="ds-pill-outline">{category}</li>)}
-              </ul>
-              {service.note && (
-                <div class="quote-note">
-                  <p class="ds-label mb-3">
-                    <span data-i18n="quote.scope.note">{t["quote.scope.note"]}</span> · {quote.client}
-                  </p>
-                  <p class="quote-note-text">{service.note}</p>
-                </div>
+              {block.eyebrow && <p class="ds-label mb-6">{block.eyebrow}</p>}
+              <h2 class="ds-heading-section quote-split-title">{block.title}</h2>
+              {block.lead && <p class="ds-body mt-8 max-w-xl">{block.lead}</p>}
+              {block.body && <p class="quote-aside mt-6 max-w-xl">{block.body}</p>}
+              {(block.tag || block.note) && (
+                <p class="quote-ref">
+                  {block.tag && <span class="ds-pill">{block.tag}</span>}
+                  {block.note && <span>{block.note}</span>}
+                </p>
               )}
             </div>
-          </li>
-        ))}
-      </ol>
-    </div>
-  </section>
+            <div class="ds-media quote-media" style={`aspect-ratio:${block.media.ratio ?? 1}`}>
+              {block.media.kind === "video" ? (
+                <video
+                  src={file(block.media.asset)}
+                  poster={block.media.poster ? file(block.media.poster) : undefined}
+                  aria-label={block.media.alt}
+                  controls
+                  muted
+                  loop
+                  playsinline
+                  preload="metadata"
+                  data-quote-video
+                />
+              ) : (
+                <img src={file(block.media.asset)} alt={block.media.alt ?? ""} loading="lazy" decoding="async" />
+              )}
+            </div>
+          </div>
+        ) : (
+          <header class="quote-head">
+            <div>
+              {block.eyebrow && <p class="ds-label mb-6">{block.eyebrow}</p>}
+              <h2 class="ds-heading-section">{block.title}</h2>
+            </div>
+            {block.lead && <p class="ds-body quote-head-lead">{block.lead}</p>}
+          </header>
+        )}
 
-  <section class="ds-section" data-slide>
-    <div class="ds-section-inner">
-      <p class="ds-label mb-6" data-i18n="quote.process.eyebrow">{t["quote.process.eyebrow"]}</p>
-      <h2 class="ds-heading-section mb-12 md:mb-20" data-i18n="quote.process.title">{t["quote.process.title"]}</h2>
-      <ol class="quote-steps">
-        {steps.map((step) => (
-          <li class="ds-card-dark quote-step">
-            <p class="ds-label">{String(step + 1).padStart(2, "0")}</p>
-            <h3 class="ds-heading-sub lowercase" data-i18n={`quote.process.${step}.title`}>{t[`quote.process.${step}.title`]}</h3>
-            <p class="ds-body text-base" data-i18n={`quote.process.${step}.body`}>{t[`quote.process.${step}.body`]}</p>
-          </li>
-        ))}
-      </ol>
-    </div>
-  </section>
+        {block.type === "scope" && (
+          <ul class="quote-scope">
+            {block.cards.map((card) => (
+              <li class="ds-card-dark quote-scope-card">
+                {card.label && <p class="ds-label">{card.label}</p>}
+                <h3 class="ds-heading-sub">{card.title}</h3>
+                <ul class="quote-rows">
+                  {card.items.map((item) => <li>{item}</li>)}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {block.type === "feature" && block.media?.kind === "embed" && (
+          <Fragment>
+            <div class="ds-media quote-embed" style={`aspect-ratio:${block.media.ratio ?? 16 / 9}`}>
+              <iframe src={file(block.media.asset)} title={block.media.alt ?? block.title} sandbox="allow-scripts" loading="lazy" />
+            </div>
+            {(block.tag || block.note) && (
+              <p class="quote-ref">
+                {block.tag && <span class="ds-pill">{block.tag}</span>}
+                {block.note && <span>{block.note}</span>}
+              </p>
+            )}
+          </Fragment>
+        )}
+
+        {block.type === "steps" && (
+          <ol class="quote-flow">
+            {block.steps.map((step, i) => (
+              <li class="ds-card-dark quote-flow-step">
+                <p class="ds-label">{number(i)}</p>
+                <h3 class="ds-heading-sub">{step.title}</h3>
+                {step.we && (
+                  <div>
+                    <p class="ds-label mb-3" data-i18n="quote.steps.we">{t["quote.steps.we"]}</p>
+                    <p class="ds-body text-base">{step.we}</p>
+                  </div>
+                )}
+                {step.you && (
+                  <div class="quote-flow-you">
+                    <p class="ds-label mb-3" data-i18n="quote.steps.you">{t["quote.steps.you"]}</p>
+                    <p class="quote-flow-you-text">{step.you}</p>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {block.type === "schedule" && (
+          <Fragment>
+            <ol class="quote-stages">
+              {block.stages.map((stage) => (
+                <li class="quote-stage">
+                  {stage.when && <p class="ds-label">{stage.when}</p>}
+                  <h3 class="ds-heading-sub">{stage.title}</h3>
+                  {stage.body && <p class="ds-body text-base">{stage.body}</p>}
+                  {stage.tag && <p class="ds-pill-outline quote-stage-tag">{stage.tag}</p>}
+                </li>
+              ))}
+            </ol>
+            {block.notes.length > 0 && (
+              <ul class="quote-notes">
+                {block.notes.map((note) => (
+                  <li class="ds-card-dark">
+                    <h3 class="ds-heading-sub mb-4">{note.title}</h3>
+                    <p class="ds-body text-base">{note.body}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Fragment>
+        )}
+
+        {block.type === "list" && (
+          <ul class="quote-rows quote-rows-marked ds-card-dark">
+            {block.items.map((item) => <li>{item}</li>)}
+          </ul>
+        )}
+      </div>
+    </section>
+  ))}
+
+  {blocks.length === 0 && (
+    <Fragment>
+    <section class="ds-section" data-slide>
+      <div class="ds-section-inner">
+        <p class="ds-label mb-6" data-i18n="quote.scope.eyebrow">{t["quote.scope.eyebrow"]}</p>
+        <h2 class="ds-heading-section mb-12 md:mb-20" data-i18n="quote.scope.title">{t["quote.scope.title"]}</h2>
+
+        <ol class="quote-services">
+          {asked.map((service, i) => (
+            <li class="quote-service">
+              <p class="ds-label">{String(i + 1).padStart(2, "0")}</p>
+              <div>
+                <h3 class="quote-service-title" data-i18n={`services.${service.i18nKey}.title`}>{t[`services.${service.i18nKey}.title`]}</h3>
+                <p class="ds-body max-w-2xl" data-i18n={`services.${service.i18nKey}.lead`}>{t[`services.${service.i18nKey}.lead`]}</p>
+                <ul class="mt-6 flex flex-wrap gap-2">
+                  {service.categories.map((category) => <li class="ds-pill-outline">{category}</li>)}
+                </ul>
+                {service.note && (
+                  <div class="quote-note">
+                    <p class="ds-label mb-3">
+                      <span data-i18n="quote.scope.note">{t["quote.scope.note"]}</span> · {quote.client}
+                    </p>
+                    <p class="quote-note-text">{service.note}</p>
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <section class="ds-section" data-slide>
+      <div class="ds-section-inner">
+        <p class="ds-label mb-6" data-i18n="quote.process.eyebrow">{t["quote.process.eyebrow"]}</p>
+        <h2 class="ds-heading-section mb-12 md:mb-20" data-i18n="quote.process.title">{t["quote.process.title"]}</h2>
+        <ol class="quote-steps">
+          {steps.map((step) => (
+            <li class="ds-card-dark quote-step">
+              <p class="ds-label">{String(step + 1).padStart(2, "0")}</p>
+              <h3 class="ds-heading-sub lowercase" data-i18n={`quote.process.${step}.title`}>{t[`quote.process.${step}.title`]}</h3>
+              <p class="ds-body text-base" data-i18n={`quote.process.${step}.body`}>{t[`quote.process.${step}.body`]}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+    </Fragment>
+  )}
 
   {projects.length > 0 && (
     <section class="ds-section" data-slide>
@@ -156,6 +295,20 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
 
 <script is:inline type="application/json" id="pulsar-proposal" set:html={trackerConfig} />
 <script is:inline set:html={viewer} />
+<script is:inline>
+  (function () {
+    var videos = document.querySelectorAll("[data-quote-video]");
+    if (!videos.length || !("IntersectionObserver" in window)) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var seen = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) entry.target.play().catch(function () {});
+        else entry.target.pause();
+      });
+    }, { threshold: 0.4 });
+    videos.forEach(function (video) { seen.observe(video); });
+  })();
+</script>
 
 <style>
   .quote-hero-inner {
@@ -224,6 +377,191 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
   .quote-note-text {
     white-space: pre-line;
     @apply text-lg leading-relaxed text-fg md:text-xl;
+  }
+
+  .quote-head {
+    display: grid;
+    gap: 2rem;
+    margin-bottom: clamp(3rem, 6vw, 5rem);
+  }
+
+  .quote-head-lead {
+    max-width: 34rem;
+  }
+
+  @media (min-width: 1024px) {
+    .quote-head {
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      align-items: end;
+    }
+  }
+
+  .quote-split {
+    display: grid;
+    gap: clamp(2.5rem, 6vw, 5rem);
+    align-items: center;
+  }
+
+  @media (min-width: 900px) {
+    .quote-split {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    }
+  }
+
+  .quote-split-title {
+    font-size: clamp(36px, 5.2vw, 84px);
+    text-wrap: balance;
+  }
+
+  .quote-aside {
+    @apply text-base leading-relaxed text-fg/70;
+  }
+
+  .quote-ref {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 2rem;
+    @apply text-sm text-muted;
+  }
+
+  .quote-media {
+    width: 100%;
+    max-width: 26rem;
+    justify-self: center;
+  }
+
+  .quote-media video,
+  .quote-media img,
+  .quote-embed iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    object-fit: cover;
+  }
+
+  .quote-embed {
+    width: 100%;
+  }
+
+  .quote-scope {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .quote-scope-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 1.75rem;
+  }
+
+  .quote-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .quote-rows li {
+    padding: 0.9rem 0;
+    @apply border-t border-fg/10 text-base leading-snug text-fg/85;
+  }
+
+  .quote-rows li:first-child {
+    border-top: 0;
+  }
+
+  .quote-rows-marked {
+    max-width: 44rem;
+    padding: 0.75rem 1.75rem;
+  }
+
+  .quote-rows-marked li {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .quote-rows-marked li::before {
+    content: "";
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    @apply border border-fg/40;
+  }
+
+  .quote-flow {
+    display: grid;
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .quote-flow-step {
+    display: grid;
+    gap: 1.25rem;
+    padding: 1.75rem;
+  }
+
+  @media (min-width: 1024px) {
+    .quote-flow-step {
+      grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 2rem;
+    }
+  }
+
+  .quote-flow-you {
+    padding: 1.25rem 1.5rem;
+    border-radius: 1.25rem;
+    @apply bg-fg/5;
+  }
+
+  .quote-flow-you-text {
+    @apply text-base font-medium leading-snug text-fg;
+  }
+
+  .quote-stages {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    gap: 1px;
+    @apply border border-ink-line bg-ink-line;
+  }
+
+  .quote-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-height: 18rem;
+    padding: 1.75rem;
+    @apply bg-ink-card;
+  }
+
+  .quote-stage-tag {
+    margin-top: auto;
+    align-self: flex-start;
+  }
+
+  .quote-notes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: 1rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
   }
 
   .quote-steps {

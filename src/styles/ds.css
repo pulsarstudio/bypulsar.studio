@@ -364,10 +364,6 @@
     @apply mt-5 min-h-6 text-sm text-fg/80;
   }
 
-  .quote-deck {
-    @apply fixed inset-0 h-full w-full border-0 bg-bg;
-  }
-
   .proposal-gate-note {
     @apply max-w-md normal-case tracking-normal;
   }
