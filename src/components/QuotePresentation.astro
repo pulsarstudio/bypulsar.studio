@@ -28,7 +28,6 @@ const steps = [0, 1, 2, 3];
 const blocks = quote.blocks;
 const file = (name: string) => `/quotes/${quote.slug}/a/${name}`;
 const number = (index: number) => String(index + 1).padStart(2, "0");
-const heroTags = blocks.flatMap((block) => (block.type === "scope" ? block.cards.map((card) => card.label ?? card.title) : []));
 const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: quote.slug }).replace(/</g, "\\u003c");
 ---
 
@@ -65,7 +64,6 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
             {asked.map((service) => (
               <li class="ds-pill" data-i18n={`services.${service.i18nKey}.title`}>{t[`services.${service.i18nKey}.title`]}</li>
             ))}
-            {asked.length === 0 && heroTags.map((tag) => <li class="ds-pill">{tag}</li>)}
           </ul>
           <p class="ds-label" aria-hidden="true"><span data-i18n="quote.scroll">{t["quote.scroll"]}</span> ↓</p>
         </footer>
