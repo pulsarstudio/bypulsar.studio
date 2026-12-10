@@ -28,14 +28,14 @@ export const team: TeamMember[] = [
   {
     i18nKey: "alex",
     name: "Alexandro Trujillo",
-    role: "Engineering",
+    role: "Co-founder & Software Engineer",
     bio: "8 years building in Flutter and mobile. Architecture, apps and SaaS platforms.",
     initials: "AT",
   },
   {
     i18nKey: "ela",
     name: "Ela Reyna",
-    role: "Creative direction",
+    role: "Founder & Designer",
     bio: "Branding, visual identity and content. Tunes the signal.",
     initials: "ER",
   },
