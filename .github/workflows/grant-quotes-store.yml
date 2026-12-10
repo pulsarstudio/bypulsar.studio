@@ -5,8 +5,8 @@ name: Grant the SSR function access to the quotes store
 # /quotes call that reaches the store fails with PERMISSION_DENIED.
 # Runs when this file lands on main, or by hand from the Actions tab.
 #
-# Requires repository secret GCP_SA_KEY: a service account JSON key allowed
-# to change IAM on bypulsar-studio (Project IAM Admin + Storage Admin).
+# Signs in with the FIREBASE_TOKEN secret the deploy already uses, so the
+# person who issued that token must be allowed to change IAM on the project.
 
 on:
   workflow_dispatch:
@@ -24,14 +24,26 @@ jobs:
       REGION: europe-west1
       BUCKET: bypulsar-studio.firebasestorage.app
     steps:
-      - id: auth
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
-
       - uses: google-github-actions/setup-gcloud@v2
         with:
           project_id: bypulsar-studio
+
+      # Same login the deploy uses. The client id and secret are the Firebase
+      # CLI's public ones, the pair that login token was issued for.
+      - name: Sign in with the deploy's Firebase login
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          if [ -z "$FIREBASE_TOKEN" ]; then echo "::error::FIREBASE_TOKEN secret is empty"; exit 1; fi
+          umask 077
+          jq -n --arg token "$FIREBASE_TOKEN" '{
+            type: "authorized_user",
+            client_id: "563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com",
+            client_secret: "j9iVZfS8kkCEFUPaAeJV0sAi",
+            refresh_token: $token
+          }' > "$RUNNER_TEMP/login.json"
+          gcloud auth login --cred-file="$RUNNER_TEMP/login.json" --quiet
+          rm -f "$RUNNER_TEMP/login.json"
 
       - name: Find the account the function runs as
         id: account
