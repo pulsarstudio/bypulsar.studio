@@ -23,6 +23,6 @@ for (const [name, value] of Object.entries(PRIVATE_HEADERS)) Astro.response.head
 const title = quote ? `${quote.client} — ${brand.name}` : `${en["proposal.gate.title"]} — ${brand.name}`;
 ---
 
-<Layout title={title} intro={false} lang={quote?.lang}>
+<Layout title={title} intro={false} lang={quote?.lang} visit={null}>
   {quote ? <QuotePresentation quote={quote} /> : <QuoteGate slug={slug} unavailable={unavailable} />}
 </Layout>

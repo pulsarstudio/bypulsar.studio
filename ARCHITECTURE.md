@@ -231,6 +231,7 @@ npm run preview   # Preview del build SSR
 - GA4 + Clarity cargan **solo tras "Aceptar"** (script tags con `type="text/plain"` + `data-consent-gated`, reactivados por JS al consent)
 - Sin aceptación → cero requests de tracking
 - Con aceptación, además de las páginas vistas, GA4 recibe `section_view` (cada `section[id]` que pasa por el centro de la pantalla) y `ui_click` (texto, destino y sección de cada enlace o botón pulsado). Lo que pasó antes de aceptar se envía en ese momento. Para verlos por sección o por enlace en GA4 hay que registrar `section`, `link_text` y `link_url` como dimensiones personalizadas.
+- **Visitas en Cadence (Pulsar Analytics)**: aparte de GA4 y sin esperar al banner, cada página manda un aviso a Cadence (`POST …/v1/public/orgs/bypulsarstudio/visits`, `Layout.astro`), que cuenta las visitas del estudio como las de cualquier club: sin cookies, sin guardar la IP, sin robots. Se ven en la app de Cadence, pestaña Visits. Cada página dice qué es con `visit` (`home` en la portada, `page` por defecto) y `visit={null}` no cuenta: el 404 y las cotizaciones (`/quotes/*`), cuya ruta lleva el nombre de un cliente. Contrato: `docs/analytics.md` de Cadence.
 
 ### Pendiente
 
