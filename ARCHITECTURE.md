@@ -144,6 +144,7 @@ Esta sección lista todo lo que está como TODO. Cuando se reemplace por valor r
 - La página se abre en el idioma de la cotización (`Layout lang=`), no en el guardado por el visitante.
 - La cookie se llama `__session` porque Firebase Hosting solo reenvía esa. Los cuerpos van en JSON (el PDF, en base64): la función ya trae el body leído y Astro solo lo recompone bien como JSON.
 - `proposals.adminKeyHash` es el SHA-256 de la clave de `/quotes/api` (256 bits al azar): puede estar en el repo; la clave no. Para rotarla: generar otra, cambiar el hash, desplegar.
+- La cuenta con la que corre la función SSR necesita `roles/datastore.user` en el proyecto y `roles/storage.objectAdmin` en el bucket: los da el workflow `grant-quotes-store.yml` (una vez; usa `GCP_SA_KEY`).
 - [ ] Firestore y Storage activados en `bypulsar-studio`, con reglas que nieguen todo a clientes (el servidor no pasa por las reglas).
 - [ ] Confirmar el nombre del bucket en `proposals.bucket`.
 - [ ] Cadence será el admin: crear cotizaciones y leer sus métricas allí; entonces `/quotes/api` y `scripts/quote.mjs` se quitan. Hasta entonces no hay panel en la web: los eventos se guardan en Firestore y las métricas se miran en GA4.
