@@ -23,6 +23,17 @@ const SLUG = /^[a-z0-9][a-z0-9-]{2,62}$/;
 const RESERVED = new Set(["admin", "api"]);
 const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
+const MAX_ASSET_BYTES = 20 * 1024 * 1024;
+const ASSET_NAME = /^[a-z0-9][a-z0-9_-]{0,40}\.(mp4|webm|jpg|jpeg|png|webp|html)$/;
+const ASSET_TYPES: Record<string, string> = {
+  mp4: "video/mp4",
+  webm: "video/webm",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  html: "text/html; charset=utf-8",
+};
 const MAX_EVENTS_PER_SESSION = 5_000;
 const MAX_EVENTS_PER_CALL = 40;
 const STATS_EVENTS = 5_000;
@@ -38,6 +49,30 @@ export interface QuoteService {
   note: string;
 }
 
+/** A picture, a video or a small interactive demo, kept with the quote in Storage. */
+export interface QuoteMedia {
+  kind: "image" | "video" | "embed";
+  asset: string;
+  poster?: string;
+  /** Width over height, for the frame it sits in. */
+  ratio?: number;
+  alt?: string;
+}
+
+interface BlockHead {
+  eyebrow?: string;
+  title: string;
+  lead?: string;
+}
+
+/** A section written for this client. Its texts come in the quote's language. */
+export type QuoteBlock =
+  | (BlockHead & { type: "scope"; cards: { label?: string; title: string; items: string[] }[] })
+  | (BlockHead & { type: "feature"; body?: string; tag?: string; note?: string; media?: QuoteMedia })
+  | (BlockHead & { type: "steps"; steps: { title: string; we?: string; you?: string }[] })
+  | (BlockHead & { type: "schedule"; stages: { when?: string; title: string; body?: string; tag?: string }[]; notes: { title: string; body: string }[] })
+  | (BlockHead & { type: "list"; items: string[] });
+
 export interface Quote {
   slug: string;
   title: string;
@@ -45,6 +80,8 @@ export interface Quote {
   intro: string;
   lang: Locale;
   services: QuoteService[];
+  /** When present they replace the generic "what we'll build" and "how it moves". */
+  blocks: QuoteBlock[];
   hasPdf: boolean;
 }
 
@@ -172,6 +209,7 @@ function quoteOf(slug: string, data: FirebaseFirestore.DocumentData): Quote {
     intro: (data.intro as string | undefined) ?? "",
     lang: LOCALES.some((locale) => locale.code === data.lang) ? (data.lang as Locale) : DEFAULT_LOCALE,
     services: Array.isArray(data.services) ? (data.services as QuoteService[]) : [],
+    blocks: Array.isArray(data.blocks) ? (data.blocks as QuoteBlock[]) : [],
     hasPdf: typeof data.pdfPath === "string",
   };
 }
@@ -205,6 +243,15 @@ export async function download(slug: string, token: string | undefined): Promise
   const [bytes] = await bucket().file(found.data.pdfPath).download();
   await logEvent(slug, "download", found.session);
   return { bytes, name: (found.data.pdfName as string | undefined) ?? `${slug}.pdf` };
+}
+
+/** A file of the quote (video, picture, demo), for the same session that may read it. */
+export async function asset(slug: string, token: string | undefined, name: string): Promise<{ bytes: Buffer; type: string } | null> {
+  const found = await allowed(slug, token);
+  const names = found && Array.isArray(found.data.assets) ? (found.data.assets as string[]) : [];
+  if (!ASSET_NAME.test(name) || !names.includes(name)) return null;
+  const [bytes] = await bucket().file(`proposals/${slug}/assets/${name}`).download();
+  return { bytes, type: ASSET_TYPES[name.split(".").pop() ?? ""] ?? "application/octet-stream" };
 }
 
 // ─── Track ─────────────────────────────────────────────────────────
@@ -272,6 +319,53 @@ export interface PublishInput {
   services: unknown;
   /** Omitted when republishing keeps the PDF already there. */
   pdf?: Buffer;
+  blocks?: unknown;
+  /** Files the blocks point at. Republishing keeps the ones not sent again. */
+  assets?: { name: string; bytes: Buffer }[];
+}
+
+const line = (value: unknown, max = 300) => (clip(value, max) ?? "").trim();
+const lines = (value: unknown, max = 40) =>
+  (Array.isArray(value) ? value : []).map((item) => line(item, 400)).filter(Boolean).slice(0, max);
+const rows = (value: unknown, max = 12): Record<string, unknown>[] =>
+  (Array.isArray(value) ? value : []).filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null).slice(0, max);
+const optional = <T extends object>(row: T): T =>
+  Object.fromEntries(Object.entries(row).filter(([, value]) => value !== "" && value !== undefined)) as T;
+
+function cleanMedia(raw: unknown): QuoteMedia | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const media = raw as Record<string, unknown>;
+  const kind = media.kind;
+  if ((kind !== "image" && kind !== "video" && kind !== "embed") || typeof media.asset !== "string" || !ASSET_NAME.test(media.asset)) return undefined;
+  const ratio = typeof media.ratio === "number" && media.ratio > 0.2 && media.ratio < 5 ? media.ratio : undefined;
+  const poster = typeof media.poster === "string" && ASSET_NAME.test(media.poster) ? media.poster : undefined;
+  return optional<QuoteMedia>({ kind, asset: media.asset, poster, ratio, alt: line(media.alt, 200) });
+}
+
+function cleanBlocks(raw: unknown): QuoteBlock[] {
+  return rows(raw, 20).flatMap((block): QuoteBlock[] => {
+    const head = optional({ eyebrow: line(block.eyebrow, 80), title: line(block.title, 160), lead: line(block.lead, 600) });
+    if (!head.title) return [];
+    switch (block.type) {
+      case "scope":
+        return [{ ...head, type: "scope", cards: rows(block.cards, 8).map((card) => optional({ label: line(card.label, 60), title: line(card.title, 120), items: lines(card.items, 12) })) }];
+      case "feature":
+        return [optional({ ...head, type: "feature" as const, body: line(block.body, 600), tag: line(block.tag, 40), note: line(block.note, 200), media: cleanMedia(block.media) })];
+      case "steps":
+        return [{ ...head, type: "steps", steps: rows(block.steps).map((step) => optional({ title: line(step.title, 120), we: line(step.we, 500), you: line(step.you, 300) })) }];
+      case "schedule":
+        return [{
+          ...head,
+          type: "schedule",
+          stages: rows(block.stages).map((stage) => optional({ when: line(stage.when, 40), title: line(stage.title, 120), body: line(stage.body, 500), tag: line(stage.tag, 60) })),
+          notes: rows(block.notes, 4).map((note) => ({ title: line(note.title, 80), body: line(note.body, 500) })),
+        }];
+      case "list":
+        return [{ ...head, type: "list", items: lines(block.items, 20) }];
+      default:
+        return [];
+    }
+  });
 }
 
 function cleanServices(raw: unknown): QuoteService[] {
@@ -288,13 +382,22 @@ export async function publish(input: PublishInput) {
   const client = input.client.trim().slice(0, 120);
   const services = cleanServices(input.services);
   if (!isSlug(slug)) throw new Error("bad_slug");
-  if (!title || !client || services.length === 0) throw new Error("missing_fields");
+  const blocks = input.blocks === undefined ? undefined : cleanBlocks(input.blocks);
+  const assets = input.assets ?? [];
+  if (!title || !client) throw new Error("missing_fields");
+  if (assets.some((file) => !ASSET_NAME.test(file.name) || file.bytes.length === 0 || file.bytes.length > MAX_ASSET_BYTES)) throw new Error("bad_asset");
   if (pdf && (pdf.length > MAX_PDF_BYTES || pdf.subarray(0, 5).toString("latin1") !== "%PDF-")) throw new Error("bad_pdf");
 
   const ref = proposalRef(slug);
   const existing = await ref.get();
   const previous = existing.data()?.pdfPath as string | undefined;
+  const keptBlocks = blocks ?? (Array.isArray(existing.data()?.blocks) ? (existing.data()?.blocks as QuoteBlock[]) : []);
+  if (services.length === 0 && keptBlocks.length === 0) throw new Error("missing_fields");
   const pdfPath = pdf ? `proposals/${slug}/${Date.now()}.pdf` : previous;
+  for (const file of assets) {
+    const contentType = ASSET_TYPES[file.name.split(".").pop() ?? ""];
+    await bucket().file(`proposals/${slug}/assets/${file.name}`).save(file.bytes, { contentType, metadata: { cacheControl: "private, no-store" } });
+  }
   if (pdf && pdfPath) {
     await bucket().file(pdfPath).save(pdf, { contentType: "application/pdf", metadata: { cacheControl: "private, no-store" } });
   }
@@ -306,6 +409,8 @@ export async function publish(input: PublishInput) {
       intro: input.intro.trim().slice(0, 2_000),
       lang: LOCALES.some((locale) => locale.code === input.lang) ? input.lang : DEFAULT_LOCALE,
       services,
+      ...(blocks ? { blocks } : {}),
+      ...(assets.length ? { assets: FieldValue.arrayUnion(...assets.map((file) => file.name)) } : {}),
       ...(pdfPath ? { pdfPath, pdfName: `pulsar-${slug}.pdf` } : {}),
       archived: false,
       updatedAt: FieldValue.serverTimestamp(),

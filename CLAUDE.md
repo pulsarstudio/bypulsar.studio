@@ -104,7 +104,7 @@ CLAUDE.md        este archivo
 | Cambiar la política de privacidad de Cadence | `src/i18n/dict.ts` (`cadence.legal.*`, en/es/fr) + subir `cadence.privacy.version` / `updated` en `src/config.ts` |
 | Enlazar desde la app a una página en un idioma | `?lang=es` (o `en`, `fr`) en la URL |
 | Publicar una cotización / dar un código | `node scripts/quote.mjs` (clave en `QUOTES_KEY`), hasta que lo haga Cadence. Métricas en GA4. Nunca commitear textos ni PDFs de un cliente: el repo es público |
-| Cambiar la presentación que ve el cliente | `src/components/QuotePresentation.astro` + `quote.*` en `src/i18n/dict.ts` |
+| Cambiar la presentación que ve el cliente | `src/components/QuotePresentation.astro` + `quote.*` en `src/i18n/dict.ts`. Lo propio de un cliente (alcance, pasos, calendario, vídeo o demo) va en los `blocks` de su cotización, no en el repo |
 | Añadir nueva sección a la home | crear `src/components/X.astro` usando `ds-section` + `ds-section-inner`, importar en `src/pages/index.astro` |
 
 ## Comandos
