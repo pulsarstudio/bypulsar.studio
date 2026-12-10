@@ -148,7 +148,7 @@ Definidas en `tailwind.config.mjs`, `src/styles/globals.css`, `IntroOverlay.astr
 
 | Clase | Uso |
 |---|---|
-| `ds-label` | Mini-label uppercase ("studio.", "+ EMAIL") |
+| `ds-label` | Mini-label uppercase ("studio.", "+ EMAIL"). En las cotizaciones (`QuotePresentation`) no va encima de un título: cada sección empieza por su título |
 | `ds-heading-mega` | Wordmark hero (lowercase, gigante) |
 | `ds-heading-section` | Título de sección (lowercase + punto final) |
 | `ds-heading-sub` | Subtítulo / nombre en card |
