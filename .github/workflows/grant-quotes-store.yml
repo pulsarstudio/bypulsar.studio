@@ -1,0 +1,60 @@
+name: Grant the SSR function access to the quotes store
+
+# One-shot workflow: lets the account the SSR function runs as read and write
+# Firestore, and the quotes' files in the Storage bucket. Without it every
+# /quotes call that reaches the store fails with PERMISSION_DENIED.
+# Runs when this file lands on main, or by hand from the Actions tab.
+#
+# Requires repository secret GCP_SA_KEY: a service account JSON key allowed
+# to change IAM on bypulsar-studio (Project IAM Admin + Storage Admin).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/grant-quotes-store.yml]
+
+jobs:
+  grant:
+    name: Grant Firestore and Storage to the SSR account
+    runs-on: ubuntu-latest
+    env:
+      PROJECT: bypulsar-studio
+      SERVICE: ssrbypulsarstudio
+      REGION: europe-west1
+      BUCKET: bypulsar-studio.firebasestorage.app
+    steps:
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: bypulsar-studio
+
+      - name: Find the account the function runs as
+        id: account
+        run: |
+          account="$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" \
+            --format='value(spec.template.spec.serviceAccountName)')"
+          if [ -z "$account" ]; then
+            number="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
+            account="${number}-compute@developer.gserviceaccount.com"
+          fi
+          echo "Function runs as: $account"
+          echo "member=serviceAccount:$account" >> "$GITHUB_OUTPUT"
+
+      - name: Firestore — roles/datastore.user
+        run: |
+          gcloud projects add-iam-policy-binding "$PROJECT" \
+            --member="${{ steps.account.outputs.member }}" \
+            --role="roles/datastore.user" \
+            --condition=None --quiet --format='value(etag)'
+
+      - name: Storage — roles/storage.objectAdmin on the bucket
+        run: |
+          gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
+            --member="${{ steps.account.outputs.member }}" \
+            --role="roles/storage.objectAdmin" \
+            --project="$PROJECT" --quiet --format='value(etag)'
