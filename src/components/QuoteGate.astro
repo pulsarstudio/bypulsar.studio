@@ -74,7 +74,13 @@ const { slug, unavailable } = Astro.props;
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ code: input.value }),
       });
-      if (res.ok) return location.reload();
+      if (res.ok) {
+        // The reload would otherwise restore this page's scroll (the keyboard
+        // pushes it down on a phone) onto the much longer quote.
+        try { history.scrollRestoration = "manual"; sessionStorage.setItem("quote-top", "1"); } catch (_) {}
+        window.scrollTo(0, 0);
+        return location.reload();
+      }
       say(res.status === 429 ? "proposal.gate.locked" : res.status === 401 ? "proposal.gate.invalid" : "proposal.gate.unavailable");
       input.select();
     } catch {

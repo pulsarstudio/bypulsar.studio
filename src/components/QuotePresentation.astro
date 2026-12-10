@@ -32,6 +32,20 @@ const heroTags = blocks.flatMap((block) => (block.type === "scope" ? block.cards
 const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: quote.slug }).replace(/</g, "\\u003c");
 ---
 
+<script is:inline>
+  // Straight from the code screen: open at the top, wherever that page was scrolled.
+  (function () {
+    try {
+      if (sessionStorage.getItem("quote-top") !== "1") return;
+      sessionStorage.removeItem("quote-top");
+      history.scrollRestoration = "manual";
+    } catch (_) { return; }
+    var top = function () { window.scrollTo(0, 0); };
+    top();
+    window.addEventListener("pageshow", top, { once: true });
+  })();
+</script>
+
 <main class="quote">
   <section class="ds-section-card-wrap" data-slide>
     <div class="ds-ink-card quote-hero">
