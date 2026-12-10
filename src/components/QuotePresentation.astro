@@ -59,14 +59,13 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
           {quote.intro && <p class="ds-body quote-hero-intro">{quote.intro}</p>}
         </div>
 
-        <footer class="quote-hero-bottom">
+        {asked.length > 0 ? (
           <ul class="flex flex-wrap gap-2">
             {asked.map((service) => (
               <li class="ds-pill" data-i18n={`services.${service.i18nKey}.title`}>{t[`services.${service.i18nKey}.title`]}</li>
             ))}
           </ul>
-          <p class="ds-label" aria-hidden="true"><span data-i18n="quote.scroll">{t["quote.scroll"]}</span> ↓</p>
-        </footer>
+        ) : <span aria-hidden="true" />}
       </div>
     </div>
   </section>
@@ -447,8 +446,7 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
     gap: 4rem;
   }
 
-  .quote-hero-top,
-  .quote-hero-bottom {
+  .quote-hero-top {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
