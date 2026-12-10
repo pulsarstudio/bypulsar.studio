@@ -56,9 +56,6 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
         </header>
 
         <div data-reveal>
-          <p class="ds-label mb-6">
-            <span data-i18n="quote.for">{t["quote.for"]}</span> {quote.client}
-          </p>
           <h1 class="ds-heading-section quote-hero-title">{quote.title}</h1>
           {quote.intro && <p class="ds-body quote-hero-intro">{quote.intro}</p>}
         </div>
@@ -82,7 +79,6 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
         {block.type === "feature" && block.media && block.media.kind !== "embed" ? (
           <div class="quote-split">
             <div>
-              {block.eyebrow && <p class="ds-label mb-6">{block.eyebrow}</p>}
               <h2 class="ds-heading-section quote-split-title">{block.title}</h2>
               {block.lead && <p class="ds-body mt-8 max-w-xl">{block.lead}</p>}
               {block.body && <p class="quote-aside mt-6 max-w-xl">{block.body}</p>}
@@ -114,7 +110,6 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
         ) : (
           <header class="quote-head">
             <div>
-              {block.eyebrow && <p class="ds-label mb-6">{block.eyebrow}</p>}
               <h2 class="ds-heading-section">{block.title}</h2>
             </div>
             {block.lead && <p class="ds-body quote-head-lead">{block.lead}</p>}
@@ -210,7 +205,6 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
     <Fragment>
     <section class="ds-section" data-slide>
       <div class="ds-section-inner">
-        <p class="ds-label mb-6" data-i18n="quote.scope.eyebrow">{t["quote.scope.eyebrow"]}</p>
         <h2 class="ds-heading-section mb-12 md:mb-20" data-i18n="quote.scope.title">{t["quote.scope.title"]}</h2>
 
         <ol class="quote-services">
@@ -240,7 +234,6 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
 
     <section class="ds-section" data-slide>
       <div class="ds-section-inner">
-        <p class="ds-label mb-6" data-i18n="quote.process.eyebrow">{t["quote.process.eyebrow"]}</p>
         <h2 class="ds-heading-section mb-12 md:mb-20" data-i18n="quote.process.title">{t["quote.process.title"]}</h2>
         <ol class="quote-steps">
           {steps.map((step) => (
@@ -259,7 +252,6 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
   <section class="ds-section" data-slide>
     <div class="ds-section-inner quote-team">
       <div>
-        <p class="ds-label mb-6" data-i18n="studio.eyebrow">{t["studio.eyebrow"]}</p>
         <h2 class="ds-heading-sub quote-team-title">
           <span data-i18n="studio.title.bright">{t["studio.title.bright"]}</span>{" "}
           <span class="text-muted" data-i18n="studio.title.fade">{t["studio.title.fade"]}</span>
@@ -278,7 +270,6 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
 
   <section class="ds-section quote-final" data-slide>
     <div class="ds-section-inner">
-      <p class="ds-label mb-6" data-i18n="quote.final.eyebrow">{t["quote.final.eyebrow"]}</p>
       <h2 class="ds-heading-section mb-6" data-i18n="quote.final.title">{t["quote.final.title"]}</h2>
       {quote.hasPdf && <p class="ds-body mb-10 max-w-xl" data-i18n="quote.final.lead">{t["quote.final.lead"]}</p>}
       <div class="flex flex-wrap gap-3">
