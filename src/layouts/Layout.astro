@@ -2,6 +2,7 @@
 import "../styles/globals.css";
 import { brand, tracking } from "../config";
 import { dict, DEFAULT_LOCALE, type Locale } from "../i18n/dict";
+import { visitsUrl } from "../lib/cadence/client";
 import IntroOverlay from "../components/IntroOverlay.astro";
 import ConsentBanner from "../components/ConsentBanner.astro";
 import CursorGlow from "../components/CursorGlow.astro";
@@ -16,6 +17,8 @@ interface Props {
   intro?: boolean;
   /** A page written for one reader in one language (a quote) opens in it, whatever was saved. */
   lang?: Locale;
+  /** What the page is, for the studio's visit counts in Cadence. `null`: not counted (errors, private quotes). */
+  visit?: "home" | "page" | null;
 }
 
 const {
@@ -23,7 +26,10 @@ const {
   description = brand.description,
   intro = true,
   lang,
+  visit = "page",
 } = Astro.props;
+
+const visits = visit ? { endpoint: visitsUrl(), kind: visit } : null;
 
 const canonical = new URL(Astro.url.pathname, brand.url).toString();
 ---
@@ -213,6 +219,23 @@ const canonical = new URL(Astro.url.pathname, brand.url).toString();
           y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
         })(window, document, "clarity", "script", "${tracking.clarityId}");
       `}></script>
+    )}
+    {/* One notice per page view to Cadence, which counts the studio's visits
+        like any club's: no cookie, nothing stored, robots dropped there. Sent
+        last, once the saved language is applied. */}
+    {visits && (
+      <script is:inline define:vars={visits}>
+        if (!navigator.webdriver && navigator.sendBeacon) {
+          const send = () => {
+            const body = { path: location.pathname, kind, locale: document.documentElement.lang };
+            if (document.referrer) body.referrer = document.referrer;
+            navigator.sendBeacon(endpoint, JSON.stringify(body));
+          };
+          if (document.prerendering) document.addEventListener("prerenderingchange", send, { once: true });
+          else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", send, { once: true });
+          else send();
+        }
+      </script>
     )}
     {/* What gets seen and clicked, sent to GA4 as events. Nothing leaves the
         page until the visitor accepts cookies: gtag only exists then, and

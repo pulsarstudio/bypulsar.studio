@@ -25,6 +25,9 @@ function clubUrl(): string {
   return `${api}/v1/public/orgs/${encodeURIComponent(org)}`;
 }
 
+/** Where a page tells Cadence it was seen (Pulsar Analytics). Sent by the visitor's browser, without the read key. */
+export const visitsUrl = () => `${clubUrl()}/visits`;
+
 const answers = new Map<string, { at: number; answer: Read<unknown> }>();
 
 async function read(path: string): Promise<Read<unknown>> {
