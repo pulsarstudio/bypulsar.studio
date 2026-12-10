@@ -33,7 +33,7 @@ const call = async (payload) => {
   });
   const result = await response.json().catch(() => ({ ok: false, error: `http_${response.status}` }));
   if (!result.ok) {
-    console.error(`Failed: ${result.error}`);
+    console.error(`Failed: ${result.error}${result.detail ? ` — ${result.detail}` : ""}`);
     process.exit(1);
   }
   return result;
