@@ -35,15 +35,14 @@ jobs:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: |
           if [ -z "$FIREBASE_TOKEN" ]; then echo "::error::FIREBASE_TOKEN secret is empty"; exit 1; fi
-          umask 077
-          jq -n --arg token "$FIREBASE_TOKEN" '{
-            type: "authorized_user",
-            client_id: "563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com",
-            client_secret: "j9iVZfS8kkCEFUPaAeJV0sAi",
-            refresh_token: $token
-          }' > "$RUNNER_TEMP/login.json"
-          gcloud auth login --cred-file="$RUNNER_TEMP/login.json" --quiet
-          rm -f "$RUNNER_TEMP/login.json"
+          access="$(curl -sS --fail-with-body https://oauth2.googleapis.com/token \
+            --data-urlencode "grant_type=refresh_token" \
+            --data-urlencode "refresh_token=$FIREBASE_TOKEN" \
+            --data-urlencode "client_id=563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com" \
+            --data-urlencode "client_secret=j9iVZfS8kkCEFUPaAeJV0sAi" | jq -r '.access_token // empty')"
+          if [ -z "$access" ]; then echo "::error::The Firebase login did not return an access token"; exit 1; fi
+          echo "::add-mask::$access"
+          echo "CLOUDSDK_AUTH_ACCESS_TOKEN=$access" >> "$GITHUB_ENV"
 
       - name: Find the account the function runs as
         id: account
