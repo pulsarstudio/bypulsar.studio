@@ -46,6 +46,8 @@ export const POST: APIRoute = async ({ request }) => {
     const code = error instanceof Error ? error.message : "";
     if (KNOWN_ERRORS.has(code)) return json({ ok: false, error: code }, 400);
     console.error("[proposals] api", error);
-    return json({ ok: false, error: "unavailable" }, 503);
+    // Only a caller holding the key gets here, so the cause can be told.
+    const detail = error instanceof Error ? `${(error as { code?: unknown }).code ?? ""} ${error.message}`.trim().slice(0, 400) : "";
+    return json({ ok: false, error: "unavailable", detail }, 503);
   }
 };
