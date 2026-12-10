@@ -190,7 +190,7 @@ export const tracking = {
 export const proposals = {
   projectId: "bypulsar-studio",
   bucket: "bypulsar-studio.firebasestorage.app",
-  adminKeyHash: "6593a183b077508ca78e5f44806923cff764b7a5e8292532c14321c782fe287b",
+  adminKeyHash: "d48f45456feaa55baa14c9644aaf876c9e503dc4413dbe51423b4c588f919761",
   sessionDays: 30,
   maxFailedUnlocks: 10,
   lockMinutes: 15,
