@@ -2,9 +2,8 @@
 // What a client sees once the code is in: the studio, the services they asked
 // us to quote, how we work, what we have shipped, and the PDF with the price.
 // Each [data-slide] is a section the tracker reports reading time for.
-import Studio from "./Studio.astro";
 import WorkMedia from "./WorkMedia.astro";
-import { brand, services as studioServices, social } from "../config";
+import { brand, services as studioServices, social, team } from "../config";
 import { dict } from "../i18n/dict";
 import { readProjects } from "../lib/cadence/client";
 import type { Quote } from "../lib/proposals/store";
@@ -24,7 +23,7 @@ const asked = quote.services.flatMap((entry) => {
 });
 
 const read = await readProjects();
-const projects = (read.state === "ok" ? homeProjects(read.data) : []).slice(0, 4);
+const projects = (read.state === "ok" ? homeProjects(read.data) : []).slice(0, 8);
 const steps = [0, 1, 2, 3];
 const blocks = quote.blocks;
 const file = (name: string) => `/quotes/${quote.slug}/a/${name}`;
@@ -243,33 +242,25 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
     </Fragment>
   )}
 
-  {projects.length > 0 && (
-    <section class="ds-section" data-slide>
-      <div class="ds-section-inner">
-        <p class="ds-label mb-6" data-i18n="work.eyebrow">{t["work.eyebrow"]}</p>
-        <h2 class="ds-heading-section mb-12 md:mb-20" data-i18n="work.title">{t["work.title"]}</h2>
-        <ul class="quote-work">
-          {projects.map((project) => (
-            <li>
-              <a href={`/work/${project.slug}`} target="_blank" rel="noopener" class="quote-work-card" data-quote-work>
-                <WorkMedia src={project.cover?.w800 ?? null} alt={project.cover?.alt ?? project.name} ratio={4 / 3} />
-                <h3 class="ds-heading-sub mt-6 lowercase">{project.name}</h3>
-                <p class="ds-label mt-3">{project.client} · {project.year}</p>
-              </a>
-            </li>
-          ))}
-        </ul>
-        <a href="/work" target="_blank" rel="noopener" class="ds-btn-ghost-dark mt-12 md:mt-16" data-quote-work>
-          <span data-i18n="work.ui.all">{t["work.ui.all"]}</span>
-          <span aria-hidden="true">→</span>
-        </a>
+  <section class="ds-section" data-slide>
+    <div class="ds-section-inner quote-team">
+      <div>
+        <p class="ds-label mb-6" data-i18n="studio.eyebrow">{t["studio.eyebrow"]}</p>
+        <h2 class="ds-heading-sub quote-team-title">
+          <span data-i18n="studio.title.bright">{t["studio.title.bright"]}</span>{" "}
+          <span class="text-muted" data-i18n="studio.title.fade">{t["studio.title.fade"]}</span>
+        </h2>
       </div>
-    </section>
-  )}
-
-  <div data-slide>
-    <Studio />
-  </div>
+      <ul class="quote-rows">
+        {team.map((member) => (
+          <li class="quote-team-member">
+            <span class="font-medium text-fg">{member.name}</span>
+            <span class="ds-label" data-i18n={`studio.team.${member.i18nKey}.role`}>{t[`studio.team.${member.i18nKey}.role`]}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
 
   <section class="ds-section quote-final" data-slide>
     <div class="ds-section-inner">
@@ -288,10 +279,43 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
           <span aria-hidden="true">→</span>
         </a>
       </div>
-      <p class="ds-label mt-20">© {new Date().getFullYear()} {brand.name} · {quote.client}</p>
+
+      {projects.length > 0 && (
+        <div class="quote-work">
+          <div class="quote-work-top">
+            <p class="ds-label" data-i18n="work.eyebrow">{t["work.eyebrow"]}</p>
+            <a href="/work" target="_blank" rel="noopener" class="ds-label quote-work-all" data-quote-work>
+              <span data-i18n="work.ui.all">{t["work.ui.all"]}</span> <span aria-hidden="true">→</span>
+            </a>
+          </div>
+          <ul class="quote-work-row">
+            {projects.map((project) => (
+              <li>
+                <a href={`/work/${project.slug}`} target="_blank" rel="noopener" class="quote-work-card" data-quote-work>
+                  <WorkMedia src={project.cover?.w800 ?? null} alt={project.cover?.alt ?? project.name} ratio={4 / 3} />
+                  <span class="quote-work-name">{project.name}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <p class="ds-label mt-16">© {new Date().getFullYear()} {brand.name} · {quote.client}</p>
     </div>
   </section>
 </main>
+
+<nav class="quote-nav" data-quote-nav>
+  <button type="button" class="quote-nav-prev" data-quote-prev aria-label={t["quote.prev"]} hidden>
+    <span aria-hidden="true">↑</span>
+  </button>
+  <button type="button" class="quote-nav-next" data-quote-next>
+    <span data-i18n="quote.next">{t["quote.next"]}</span>
+    <span class="quote-nav-count" data-quote-count aria-hidden="true"></span>
+    <span aria-hidden="true">↓</span>
+  </button>
+</nav>
 
 <script is:inline type="application/json" id="pulsar-proposal" set:html={trackerConfig} />
 <script is:inline set:html={viewer} />
@@ -310,7 +334,109 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
   })();
 </script>
 
+<script is:inline>
+  (function () {
+    var slides = Array.prototype.slice.call(document.querySelectorAll("[data-slide]"));
+    var nav = document.querySelector("[data-quote-nav]");
+    if (!nav || slides.length < 2) return;
+    var prev = nav.querySelector("[data-quote-prev]");
+    var next = nav.querySelector("[data-quote-next]");
+    var count = nav.querySelector("[data-quote-count]");
+    var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var two = function (n) { return n < 10 ? "0" + n : String(n); };
+
+    // The section whose top has passed the upper third of the screen.
+    function here() {
+      var line = window.innerHeight * 0.35;
+      var index = 0;
+      for (var i = 0; i < slides.length; i++) {
+        if (slides[i].getBoundingClientRect().top <= line) index = i;
+      }
+      return index;
+    }
+
+    function go(index) {
+      var target = slides[Math.max(0, Math.min(slides.length - 1, index))];
+      window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY, behavior: calm ? "auto" : "smooth" });
+    }
+
+    function paint() {
+      var index = here();
+      var bottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      prev.hidden = index === 0;
+      next.hidden = index === slides.length - 1 || bottom;
+      count.textContent = two(index + 1) + " / " + two(slides.length);
+    }
+
+    prev.addEventListener("click", function () { go(here() - 1); });
+    next.addEventListener("click", function () { go(here() + 1); });
+    window.addEventListener("scroll", paint, { passive: true });
+    window.addEventListener("resize", paint);
+    paint();
+  })();
+</script>
+
 <style>
+  .quote-nav {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 40;
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .quote-nav button {
+    display: inline-flex;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 0 1.1rem;
+    border-radius: 999px;
+    cursor: pointer;
+    @apply border border-ink-line bg-ink-card text-sm font-medium text-fg transition-colors duration-200 hover:bg-ink-line;
+  }
+
+  .quote-nav button[hidden] {
+    display: none;
+  }
+
+  .quote-nav .quote-nav-next {
+    @apply border-transparent bg-white text-bg hover:bg-white/85;
+  }
+
+  .quote-nav-count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.55;
+  }
+
+  .quote-team {
+    display: grid;
+    gap: 2.5rem;
+  }
+
+  @media (min-width: 900px) {
+    .quote-team {
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      align-items: end;
+      gap: 4rem;
+    }
+  }
+
+  .quote-team-title {
+    max-width: 30ch;
+    text-wrap: balance;
+  }
+
+  .quote-team-member {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
   .quote-hero-inner {
     display: flex;
     min-height: calc(100svh - 2rem);
@@ -586,18 +712,45 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
   }
 
   .quote-work {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: clamp(2.5rem, 5vw, 4rem) clamp(1.5rem, 3vw, 2.5rem);
-    list-style: none;
-    margin: 0;
-    padding: 0;
+    margin-top: clamp(4rem, 8vw, 6rem);
+    padding-top: 1.5rem;
+    @apply border-t border-fg/15;
   }
 
-  @media (min-width: 768px) {
-    .quote-work {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+  .quote-work-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .quote-work-all {
+    text-decoration: none;
+    @apply transition-colors duration-200 hover:text-fg;
+  }
+
+  /* One line: the row scrolls sideways inside itself, never the page. */
+  .quote-work-row {
+    display: flex;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0 0 0.5rem;
+    list-style: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .quote-work-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .quote-work-row li {
+    flex: none;
+    width: clamp(9.5rem, 38vw, 13rem);
+    scroll-snap-align: start;
   }
 
   .quote-work-card {
@@ -607,12 +760,22 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
   }
 
   .quote-work-card :global(.ds-media) {
+    border-radius: 0.875rem;
     transition: border-color 0.3s ease;
   }
 
   .quote-work-card:hover :global(.ds-media),
   .quote-work-card:focus-visible :global(.ds-media) {
     @apply border-fg/30;
+  }
+
+  .quote-work-name {
+    display: block;
+    margin-top: 0.6rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @apply text-sm lowercase text-fg/80;
   }
 
   .quote-final {
