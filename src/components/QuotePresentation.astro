@@ -120,7 +120,6 @@ const trackerConfig = JSON.stringify({ track: `/quotes/${quote.slug}/t`, slug: q
           <ul class="quote-scope">
             {block.cards.map((card) => (
               <li class="ds-card-dark quote-scope-card">
-                {card.label && <p class="ds-label">{card.label}</p>}
                 <h3 class="ds-heading-sub">{card.title}</h3>
                 <ul class="quote-rows">
                   {card.items.map((item) => <li>{item}</li>)}
